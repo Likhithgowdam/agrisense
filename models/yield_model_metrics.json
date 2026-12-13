@@ -1,0 +1,103 @@
+{
+  "task": "Crop yield prediction (regression, t/ha)",
+  "dataset": "District crop statistics, India 1997-2015 - 227,639 cleaned records + season rainfall & temperature (ERA5 for 23 states, NASA POWER for 10 states)",
+  "chosen": "Histogram Gradient Boosting + target encoding",
+  "split": "Train 1997-2011, test 2012-2015 (forecasting unseen years)",
+  "n_train": 191470,
+  "n_test": 36169,
+  "r2": 0.8881,
+  "r2_log": 0.9391,
+  "mae_t_ha": 1.0767,
+  "median_ape_pct": 15.4,
+  "baseline_r2": 0.8514,
+  "baseline_mae_t_ha": 1.3198,
+  "per_crop": [
+    {
+      "crop": "Rice",
+      "n": 2445,
+      "r2": 0.649,
+      "mae": 0.351
+    },
+    {
+      "crop": "Wheat",
+      "n": 1125,
+      "r2": 0.652,
+      "mae": 0.415
+    },
+    {
+      "crop": "Maize",
+      "n": 2414,
+      "r2": 0.57,
+      "mae": 0.604
+    },
+    {
+      "crop": "Jowar",
+      "n": 908,
+      "r2": 0.516,
+      "mae": 0.308
+    },
+    {
+      "crop": "Ragi",
+      "n": 653,
+      "r2": 0.771,
+      "mae": 0.218
+    },
+    {
+      "crop": "Groundnut",
+      "n": 1397,
+      "r2": 0.669,
+      "mae": 0.258
+    },
+    {
+      "crop": "Sugarcane",
+      "n": 1226,
+      "r2": 0.565,
+      "mae": 11.906
+    },
+    {
+      "crop": "Potato",
+      "n": 1072,
+      "r2": 0.73,
+      "mae": 2.515
+    },
+    {
+      "crop": "Onion",
+      "n": 1127,
+      "r2": 0.787,
+      "mae": 2.336
+    }
+  ],
+  "features": [
+    "State_Name",
+    "District_Name",
+    "Crop",
+    "Season",
+    "District_Crop",
+    "Crop_Year",
+    "log_area",
+    "prev_yield",
+    "avg3_yield",
+    "rain_mm",
+    "temp_c",
+    "rain_anom_pct",
+    "temp_anom"
+  ],
+  "uses_weather": true,
+  "weather_comparison": {
+    "without_weather": {
+      "r2": 0.8955,
+      "r2_log": 0.9381,
+      "mae_t_ha": 1.0613,
+      "median_ape_pct": 15.3
+    },
+    "with_weather": {
+      "r2": 0.8881,
+      "r2_log": 0.9391,
+      "mae_t_ha": 1.0767,
+      "median_ape_pct": 15.4
+    },
+    "weather_coverage_pct": 100.0
+  },
+  "seconds": 55.7,
+  "sklearn_version": "1.9.1"
+}

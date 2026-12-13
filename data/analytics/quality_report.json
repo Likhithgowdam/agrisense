@@ -1,0 +1,34 @@
+{
+  "production": {
+    "rows_read": 246091,
+    "missing_production": 3730,
+    "zero_area": 0,
+    "non_tonne_units": 9550,
+    "duplicates": 0,
+    "outliers_removed": 5172,
+    "rows_written": 227639,
+    "chunks": 7,
+    "partitions": 33,
+    "seconds": 14.45,
+    "raw_mb": 15.07,
+    "lake_mb": 3.57
+  },
+  "soil_climate": {
+    "rows": 2200,
+    "crops": 22,
+    "nulls": 0
+  },
+  "lake": [
+    {
+      "dataset": "crop_production",
+      "files": 33,
+      "mb": 3.57
+    },
+    {
+      "dataset": "soil_climate",
+      "files": 1,
+      "mb": 0.1
+    }
+  ],
+  "generated": "2026-12-13 13:57:21"
+}

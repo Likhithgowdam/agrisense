@@ -1,0 +1,1383 @@
+{
+  "name": "AgriSense Telegram bot",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "seconds",
+              "secondsInterval": 2
+            }
+          ]
+        }
+      },
+      "id": "311ca6b0-ab67-48c4-a5d1-f16cadbc4833",
+      "name": "Every 2 seconds",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "8044037b-6a79-4aaf-afbf-5e377445681b",
+      "name": "Every day at 7 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "9ca5c435-707a-49b2-8f3d-52bc8f69cead",
+              "name": "token",
+              "value": "PASTE_YOUR_BOT_TOKEN",
+              "type": "string"
+            },
+            {
+              "id": "ff167c6a-a63c-4abf-bb92-853541917f7c",
+              "name": "agrisense",
+              "value": "http://127.0.0.1:8000",
+              "type": "string"
+            },
+            {
+              "id": "56af5dd7-97d3-4986-903f-ac852e66b091",
+              "name": "telegram",
+              "value": "https://api.telegram.org",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fff498cf-e717-495d-b3dc-84e84ae0742b",
+      "name": "Bot settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        400
+      ],
+      "notes": "Paste your bot token from @BotFather into 'token'. 'agrisense' is where server/app.py runs.",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "bc2b2fc1-9246-422a-bf37-7dac47ba4ea9",
+              "leftValue": "={{ $('Every day at 7 AM').isExecuted }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "c3986de7-d2dc-4cf6-972b-9469d07b6fe9",
+      "name": "Morning report time?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.telegram }}/bot{{ $json.token }}/getUpdates",
+        "options": {
+          "timeout": 10000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "timeout",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "id": "a9558dae-720f-4f10-8206-d86c8540e43f",
+      "name": "Get new messages",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "24646fab-3a29-49eb-8a94-eb32ae194278",
+              "leftValue": "={{ ($json.result || []).length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2bea89e6-c68b-47ba-a41d-f8faad0a36e0",
+      "name": "Any new messages?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Telegram counts messages as read once getUpdates is called with an offset above them,\n// so the next check only returns new messages and every message is answered once.\nconst updates = $input.first().json.result || [];\nconst { token, telegram } = $('Bot settings').first().json;\nconst last = Math.max(...updates.map(u => u.update_id));\nreturn [{ json: { url: `${telegram}/bot${token}/getUpdates`, offset: last + 1 } }];\n"
+      },
+      "id": "80fe5c6c-7077-42ec-a3d8-0d089d2ba991",
+      "name": "Next offset",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 10000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "offset",
+              "value": "={{ $json.offset }}"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            },
+            {
+              "name": "timeout",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "id": "e155cbaa-9978-4d23-80cd-28dc12fdbf1a",
+      "name": "Mark as read",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d01887a3-a89a-496a-a36e-acecee5d4386",
+              "leftValue": "={{ $json.ok }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "3b4720be-d9f8-4c1e-9a94-e7ad2d99bfde",
+      "name": "Marked as read?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1560,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Telegram returned every message the bot received that was not yet marked as read.\n// They are answered only after \"Mark as read\" worked, so a message is never answered twice.\nconst updates = $('Get new messages').first().json.result || [];\nconst { token, telegram, agrisense } = $('Bot settings').first().json;   // carried along with each message\nconst out = [];\nfor (const u of updates) {\n  const m = u.message;\n  if (!m || !m.chat) continue;\n  // a photo (or an image sent as a file) is a leaf to check\n  const photo = (m.photo && m.photo.length) ? m.photo[m.photo.length - 1].file_id\n    : (m.document && /^image\\//.test(m.document.mime_type || '')) ? m.document.file_id : null;\n  // \"/status\", \"status\", \"/status@my_bot\" and \"Status\" all become \"status\"\n  const cmd = photo ? 'photo' : (m.text || '').trim().split(/\\s+/)[0].replace(/^\\//, '').split('@')[0].toLowerCase();\n  out.push({ json: { chat_id: m.chat.id, name: (m.from && m.from.first_name) || '', text: m.text || m.caption || '',\n                     cmd, file_id: photo, token, telegram, agrisense } });\n}\nreturn out;\n"
+      },
+      "id": "7e3e39ae-5eaa-4031-99f6-01d9601fd782",
+      "name": "Split into commands",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c8d0688a-c82c-4cbe-977c-b0f20b21708d",
+                    "leftValue": "={{ $json.cmd }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "status"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "status"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "99fe1a71-b61e-4081-b670-ca908704ac82",
+                    "leftValue": "={{ $json.cmd }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "weather"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "weather"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b59c0b7f-e5bd-44b7-819d-d7570f2e509d",
+                    "leftValue": "={{ $json.cmd }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "photo"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "photo"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d6ca3062-5e79-44de-b883-4777c6eb9ad3",
+                    "leftValue": "={{ $json.cmd }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "alerts"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "alerts"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "bf5517d7-0a0e-4da7-918f-8fde7262dad1",
+                    "leftValue": "={{ $json.cmd }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "report"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "report"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "other"
+        }
+      },
+      "id": "1e8335e3-7227-4caf-9037-e53f79682dbd",
+      "name": "Which command?",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2000,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.agrisense }}/api/bot/status",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "abf675c1-47c8-41bd-84ce-98a616ba42b9",
+      "name": "Ask AgriSense",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        -100
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AgriSense did not answer: either app.py is not running, or the app.py that is running\n// is an older version without this command (it answers 404 Not Found / 405 Method Not Allowed).\nconst agriDown = (r, what) => /\\b40[45]\\b|not found|method not allowed/i.test(JSON.stringify(r.error || r.detail || ''))\n  ? `⚠️ The AgriSense running on the laptop is an older version, so ${what}. Stop server/app.py and start it again.`\n  : `⚠️ AgriSense is not answering, so ${what}. Is server/app.py running on the laptop?`;\nconst s = $json;\nconst { chat_id, token, telegram } = $('Which command?').item.json;\nconst f = (v, unit) => (v === null || v === undefined) ? 'no data' : `${Math.round(v * 10) / 10}${unit}`;\nlet text;\nif (s.error || s.ok === undefined) {\n  text = agriDown(s, 'there is no live status');\n} else if (!s.ok) {\n  text = '⏳ AgriSense is running but has no sensor readings yet.';\n} else {\n  const src = s.source === 'arduino' ? 'Arduino sensors' : s.source === 'simulator' ? 'simulated sensors' : 'sensor disconnected';\n  const irr = s.irrigation || {};\n  const lines = [\n    `🌱 AgriSense field status (${src})`,\n    '',\n    `🌡 Air: ${f(s.air_t, ' °C')}   💧 Humidity: ${f(s.hum, '%')}`,\n    `🟫 Soil moisture: ${f(s.soil_pct, '%')}   Soil temp: ${f(s.soil_t, ' °C')}`,\n    `🚿 ${irr.action || '-'}${irr.reason ? ': ' + irr.reason : ''}`,\n    (s.risks && s.risks.length) ? '🦠 Disease risk: ' + s.risks.map(r => `${r.name} (${r.level})`).join(', ') : '🦠 Disease risk: low',\n  ];\n  if (s.anomaly) lines.push(`⚠️ Unusual reading: ${s.anomaly_reason}`);\n  lines.push('', `🌾 Crop: ${s.crop} · reading at ${String(s.ts).slice(11, 19)}${s.age_s > 60 ? ` (${Math.round(s.age_s / 60)} min ago)` : ''}`);\n  text = lines.join('\\n');\n}\nreturn { json: { chat_id, text, token, telegram } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "41618f19-932b-4f22-bb34-9502a909334f",
+      "name": "Status message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.agrisense }}/api/bot/status",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "8e1a37ef-b6cb-4407-a935-a98cf4395bae",
+      "name": "Field location",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        80
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "options": {
+          "timeout": 10000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $json.location ? $json.location.lat : 12.97 }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $json.location ? $json.location.lon : 77.59 }}"
+            },
+            {
+              "name": "current",
+              "value": "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m"
+            },
+            {
+              "name": "daily",
+              "value": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max"
+            },
+            {
+              "name": "forecast_days",
+              "value": "2"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            }
+          ]
+        }
+      },
+      "id": "5355ca44-4035-4efc-8068-eacba6d6643a",
+      "name": "Get weather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        80
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const w = $json;\nconst { chat_id, token, telegram } = $('Which command?').item.json;\nif (!w.current || !w.daily) {\n  return { json: { chat_id, token, telegram, text: '⚠️ Could not get the weather right now. Check the laptop\\'s internet connection.' } };\n}\nconst sky = c => c === 0 ? 'Clear sky ☀️' : c <= 2 ? 'Partly cloudy ⛅' : c === 3 ? 'Overcast ☁️' : c <= 48 ? 'Foggy 🌫'\n  : c <= 57 ? 'Drizzle 🌦' : c <= 67 ? 'Rain 🌧' : c <= 77 ? 'Snow ❄️' : c <= 82 ? 'Rain showers 🌦' : 'Thunderstorm ⛈';\nconst c = w.current, d = w.daily;\nconst day = i => `${sky(d.weather_code[i])}, ${Math.round(d.temperature_2m_min[i])}–${Math.round(d.temperature_2m_max[i])} °C, rain ${d.precipitation_sum[i]} mm (${d.precipitation_probability_max[i]}% chance)`;\nconst text = [\n  `🌤 Weather at the field (${w.latitude.toFixed(2)}, ${w.longitude.toFixed(2)})`,\n  '',\n  `Now: ${sky(c.weather_code)}, ${c.temperature_2m} °C (feels like ${c.apparent_temperature} °C)`,\n  `💧 Humidity ${c.relative_humidity_2m}%   💨 Wind ${c.wind_speed_10m} km/h   🌧 Rain now ${c.precipitation} mm`,\n  '',\n  `Today: ${day(0)}`,\n  `Tomorrow: ${day(1)}`,\n].join('\\n');\nreturn { json: { chat_id, text, token, telegram } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "5e740ab4-ba60-4018-8b66-b5c1b495acd3",
+      "name": "Weather message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2700,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.telegram }}/bot{{ $json.token }}/getFile",
+        "options": {
+          "timeout": 10000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "file_id",
+              "value": "={{ $json.file_id }}"
+            }
+          ]
+        }
+      },
+      "id": "353bf2c6-fe81-4751-84f8-4e9638e083e0",
+      "name": "Get photo path",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Telegram gives a file path for the photo; the photo itself is downloaded from /file/bot<token>/<path>.\nconst c = $('Which command?').item.json;\nconst path = $json.result && $json.result.file_path;\nreturn { json: { chat_id: c.chat_id, token: c.token, telegram: c.telegram, agrisense: c.agrisense,\n                 url: path ? `${c.telegram}/file/bot${c.token}/${path}` : `${c.telegram}/file/bot${c.token}/missing` } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "fde3a444-705e-4553-b269-7746809d2e04",
+      "name": "Photo link",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "714ce8de-9792-4d62-9cb2-1b376c71aaad",
+      "name": "Download photo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2700,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Photo link').item.json.agrisense }}/api/bot/leaf",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        }
+      },
+      "id": "60e40d9a-72e7-48b4-970e-140403d19e31",
+      "name": "Check the leaf",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2920,
+        260
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AgriSense did not answer: either app.py is not running, or the app.py that is running\n// is an older version without this command (it answers 404 Not Found / 405 Method Not Allowed).\nconst agriDown = (r, what) => /\\b40[45]\\b|not found|method not allowed/i.test(JSON.stringify(r.error || r.detail || ''))\n  ? `⚠️ The AgriSense running on the laptop is an older version, so ${what}. Stop server/app.py and start it again.`\n  : `⚠️ AgriSense is not answering, so ${what}. Is server/app.py running on the laptop?`;\nconst d = $json;\nconst { chat_id, token, telegram } = $('Photo link').item.json;\nif (!d.label) {\n  const e = JSON.stringify(d.error || '');\n  const text = /ECONNREFUSED|ETIMEDOUT|ECONNRESET|refused|timed out|\\b40[45]\\b|not found|method not allowed/i.test(e)\n    ? agriDown(d, 'the leaf could not be checked')\n    : '⚠️ I could not check that photo. Send one tomato leaf, close up, on a plain background.';\n  return { json: { chat_id, token, telegram, text, has_photo: false } };\n}\nconst pct = v => Math.round(v * 100);\nconst healthy = d.label === 'Healthy';\nconst lines = [`🍃 ${healthy ? 'Healthy leaf ✅' : d.label + ' ⚠️'} (${pct(d.confidence)}% sure)`];\nif (!healthy) {\n  lines.push(`Leaf area affected: ${d.severity.pct}% (${d.severity.level})`);\n  if (d.info.cause) lines.push(`Cause: ${d.info.cause}`);\n  if (d.info.action) lines.push(`What to do: ${d.info.action}`);\n} else if (d.info.action) lines.push(d.info.action);\nif (d.second && d.second.p >= 0.15) lines.push(`Could also be: ${d.second.label} (${pct(d.second.p)}%)`);\nlines.push('', `Right: symptom map (yellow = yellowing, orange = brown lesions, red = dead tissue, blue = pale spots)`,\n           `🔬 ${d.model} · ${d.ms} ms · saved to the warehouse`);\nreturn { json: { chat_id, token, telegram, text: lines.join('\\n').slice(0, 1000), has_photo: true },\n         binary: { photo: { data: d.image_b64, mimeType: 'image/jpeg', fileName: 'leaf-check.jpg' } } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "7db418f9-326e-4b04-b160-fac003044271",
+      "name": "Leaf message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3140,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e7cb932f-9b7c-436f-a332-7e9c5ae205fa",
+              "leftValue": "={{ $json.has_photo }}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "2a01894f-5888-43d6-a884-ab3419c928c9",
+      "name": "Picture to send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.telegram }}/bot{{ $json.token }}/sendPhoto",
+        "options": {
+          "timeout": 30000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.text }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "photo",
+              "inputDataFieldName": "photo"
+            }
+          ]
+        }
+      },
+      "id": "a2618675-0c67-409e-afc9-2a29a9e53fe8",
+      "name": "Reply with picture",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3600,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.agrisense }}/api/bot/subscribe",
+        "options": {
+          "timeout": 5000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "on",
+              "value": "={{ !/\\b(off|stop|no)\\b/i.test($json.text) }}"
+            }
+          ]
+        }
+      },
+      "id": "d02cd1fc-e5a9-4804-8be5-21c2c460a90d",
+      "name": "Save alert choice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        440
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AgriSense did not answer: either app.py is not running, or the app.py that is running\n// is an older version without this command (it answers 404 Not Found / 405 Method Not Allowed).\nconst agriDown = (r, what) => /\\b40[45]\\b|not found|method not allowed/i.test(JSON.stringify(r.error || r.detail || ''))\n  ? `⚠️ The AgriSense running on the laptop is an older version, so ${what}. Stop server/app.py and start it again.`\n  : `⚠️ AgriSense is not answering, so ${what}. Is server/app.py running on the laptop?`;\nconst r = $json;\nconst { chat_id, token, telegram } = $('Which command?').item.json;\nconst text = r.on === undefined\n  ? agriDown(r, 'alerts could not be changed')\n  : r.on\n    ? \"🔔 Alerts are on. I'll message you when the field needs water, disease risk is high, a sensor stops or a reading looks wrong.\\nSend /alerts off to stop them.\"\n    : '🔕 Alerts are off. Send /alerts on to get them again.';\nreturn { json: { chat_id, token, telegram, text } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "f002510a-3d35-4fbc-8c88-ecc0351fdb9e",
+      "name": "Alerts message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.agrisense }}/api/bot/report",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "37e68416-1c1b-44dd-bcaf-923eb4052d11",
+      "name": "Get report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        620
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "options": {
+          "timeout": 10000
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $json.location ? $json.location.lat : 12.97 }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $json.location ? $json.location.lon : 77.59 }}"
+            },
+            {
+              "name": "daily",
+              "value": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max"
+            },
+            {
+              "name": "forecast_days",
+              "value": "1"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            }
+          ]
+        }
+      },
+      "id": "71e6a26f-3a2c-4fa3-a13d-dd4b05806b6c",
+      "name": "Report weather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        620
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AgriSense did not answer: either app.py is not running, or the app.py that is running\n// is an older version without this command (it answers 404 Not Found / 405 Method Not Allowed).\nconst agriDown = (r, what) => /\\b40[45]\\b|not found|method not allowed/i.test(JSON.stringify(r.error || r.detail || ''))\n  ? `⚠️ The AgriSense running on the laptop is an older version, so ${what}. Stop server/app.py and start it again.`\n  : `⚠️ AgriSense is not answering, so ${what}. Is server/app.py running on the laptop?`;\nconst w = $json;                                  // weather from Open-Meteo\nconst r = $('Get report').item.json;               // numbers from AgriSense\nconst { token, telegram } = $('Bot settings').first().json;\nconst asked = $('Which command?').isExecuted;      // /report from a chat, or the 7 AM schedule\nconst chats = asked ? [$('Which command?').item.json.chat_id] : (r.subscribers || []);\nif (!r.date) {\n  return { json: { chats: asked ? chats : [], token, telegram,\n    text: agriDown(r, 'there is no report') } };\n}\nconst sky = c => c === 0 ? 'Clear sky ☀️' : c <= 2 ? 'Partly cloudy ⛅' : c === 3 ? 'Overcast ☁️' : c <= 48 ? 'Foggy 🌫'\n  : c <= 57 ? 'Drizzle 🌦' : c <= 67 ? 'Rain 🌧' : c <= 77 ? 'Snow ❄️' : c <= 82 ? 'Rain showers 🌦' : 'Thunderstorm ⛈';\nconst n = v => (v === null || v === undefined) ? '–' : Math.round(v * 10) / 10;\nconst y = r.yesterday, t = r.today, live = r.live || {};\nconst date = new Date(r.date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });\nconst lines = [`${asked ? '📋' : '☀️ Good morning!'} AgriSense report · ${date}`, ''];\nlines.push(y ? `📅 Yesterday: air ${n(y.air_min_c)}–${n(y.air_max_c)} °C (avg ${n(y.air_avg_c)}), humidity ${n(y.humidity_avg_pct)}%, soil moisture avg ${n(y.soil_moisture_avg_pct)}% (lowest ${n(y.soil_moisture_min_pct)}%). ${y.readings.toLocaleString('en-IN')} readings, ${y.anomalies} unusual.`\n             : '📅 Yesterday: no readings were stored.');\nif (t) lines.push(`🕖 Today so far: ${t.readings.toLocaleString('en-IN')} readings, air ${n(t.air_min_c)}–${n(t.air_max_c)} °C.`);\nconst al = r.alerts_24h || [];\nlines.push(al.length ? `🔔 Alerts in the last 24 h: ${al.map(a => `${a.n} ${a.kind}`).join(', ')}` : '🔔 No alerts in the last 24 h.');\nif (r.leaf_scans_24h) lines.push(`🍃 Leaf photos checked: ${r.leaf_scans_24h}`);\nlet rainLikely = false;\nif (w.daily) {\n  const d = w.daily;\n  rainLikely = d.precipitation_probability_max[0] >= 60;\n  lines.push(`🌤 Today's weather: ${sky(d.weather_code[0])}, ${Math.round(d.temperature_2m_min[0])}–${Math.round(d.temperature_2m_max[0])} °C, rain ${d.precipitation_sum[0]} mm (${d.precipitation_probability_max[0]}% chance)`);\n}\nlines.push('', '👉 Today:');\nif (live.ok) {\n  const act = (live.irrigation || {}).action || '';\n  if (/irrigate/i.test(act) && rainLikely) lines.push('• Rain is likely today: wait before irrigating.');\n  else if (act) lines.push(`• ${act}${live.soil_pct != null ? ` (soil moisture ${n(live.soil_pct)}%)` : ''}`);\n  const high = (live.risks || []).filter(x => x.level === 'High');\n  lines.push(high.length ? `• Check leaves for ${high.map(x => x.name.toLowerCase()).join(', ')}; send me a photo of any spotted leaf.` : '• Disease risk is low.');\n} else {\n  lines.push('• No live sensor reading right now: check the field node.');\n}\nreturn { json: { chats, token, telegram, text: lines.join('\\n') } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "2fbaf14a-ebb0-4c63-9833-607c72cf131b",
+      "name": "Report message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2700,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// one message per chat (the 7 AM report goes to everyone who sent /alerts on)\nconst out = [];\nfor (const item of $input.all()) {\n  for (const chat_id of item.json.chats || []) out.push({ json: { chat_id, text: item.json.text, token: item.json.token, telegram: item.json.telegram } });\n}\nreturn out;\n"
+      },
+      "id": "7826246b-d8a6-4b81-8889-c8565e36d2e6",
+      "name": "To each chat",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2920,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const name = $json.name ? ` ${$json.name}` : '';\nreturn { json: { chat_id: $json.chat_id, token: $json.token, telegram: $json.telegram, text:\n  `👋 Hi${name}! I'm the AgriSense field bot.\\n\\n` +\n  `/status – live readings and advice from the field\\n` +\n  `/weather – weather now, today and tomorrow\\n` +\n  `/report – today's report (also sent every morning at 7 to alert subscribers)\\n` +\n  `/alerts on – get a message when the field needs attention (/alerts off to stop)\\n` +\n  `📷 Send a photo of a tomato leaf and I'll check it for disease.` } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "e1a9abfb-9423-4db0-948d-b4d93f344d38",
+      "name": "Help message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2260,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.telegram }}/bot{{ $json.token }}/setMyCommands",
+        "options": {
+          "timeout": 10000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"commands\": [{\"command\": \"status\", \"description\": \"Live readings and advice from the field\"}, {\"command\": \"weather\", \"description\": \"Weather now, today and tomorrow\"}, {\"command\": \"report\", \"description\": \"Today's field report\"}, {\"command\": \"alerts\", \"description\": \"Alerts on or off (/alerts on, /alerts off)\"}, {\"command\": \"help\", \"description\": \"What I can do (send a leaf photo to check it)\"}]}"
+      },
+      "id": "67b111c2-2cd5-4656-b2f3-59c33ba2b2bc",
+      "name": "Set command menu",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        900
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.agrisense }}/api/bot/outbox",
+        "options": {
+          "timeout": 3000
+        }
+      },
+      "id": "de3d2d71-a1e5-42d0-ab5d-046d3de754fe",
+      "name": "Check alerts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        680,
+        980
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ccf8c0ab-09c9-4b30-9202-88047482c3a1",
+              "leftValue": "={{ ($json.messages || []).length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "a77e813c-df80-4e79-b5fb-a6695678f53d",
+      "name": "Any alerts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// AgriSense hands out each new alert once, already addressed to every chat that sent /alerts on.\nconst { token, telegram } = $('Bot settings').first().json;\nreturn ($input.first().json.messages || []).map(m => ({ json: { chat_id: m.chat_id, text: m.text, token, telegram } }));\n"
+      },
+      "id": "6aae7b75-40ff-4388-b6b7-f0c1a0ca75de",
+      "name": "Alerts to send",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        980
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.telegram }}/bot{{ $json.token }}/sendMessage",
+        "options": {
+          "timeout": 10000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.text }}"
+            }
+          ]
+        }
+      },
+      "id": "e416a0aa-290f-4f16-8f43-30c440be0264",
+      "name": "Reply on Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3840,
+        400
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Every 2 seconds": {
+      "main": [
+        [
+          {
+            "node": "Bot settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 7 AM": {
+      "main": [
+        [
+          {
+            "node": "Bot settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bot settings": {
+      "main": [
+        [
+          {
+            "node": "Morning report time?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Morning report time?": {
+      "main": [
+        [
+          {
+            "node": "Get report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get new messages",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Check alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get new messages": {
+      "main": [
+        [
+          {
+            "node": "Any new messages?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any new messages?": {
+      "main": [
+        [
+          {
+            "node": "Next offset",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Next offset": {
+      "main": [
+        [
+          {
+            "node": "Mark as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark as read": {
+      "main": [
+        [
+          {
+            "node": "Marked as read?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marked as read?": {
+      "main": [
+        [
+          {
+            "node": "Split into commands",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Split into commands": {
+      "main": [
+        [
+          {
+            "node": "Which command?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which command?": {
+      "main": [
+        [
+          {
+            "node": "Ask AgriSense",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Field location",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get photo path",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save alert choice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Help message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask AgriSense": {
+      "main": [
+        [
+          {
+            "node": "Status message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status message": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Field location": {
+      "main": [
+        [
+          {
+            "node": "Get weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get weather": {
+      "main": [
+        [
+          {
+            "node": "Weather message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather message": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get photo path": {
+      "main": [
+        [
+          {
+            "node": "Photo link",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Photo link": {
+      "main": [
+        [
+          {
+            "node": "Download photo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download photo": {
+      "main": [
+        [
+          {
+            "node": "Check the leaf",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the leaf": {
+      "main": [
+        [
+          {
+            "node": "Leaf message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leaf message": {
+      "main": [
+        [
+          {
+            "node": "Picture to send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Picture to send?": {
+      "main": [
+        [
+          {
+            "node": "Reply with picture",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save alert choice": {
+      "main": [
+        [
+          {
+            "node": "Alerts message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alerts message": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get report": {
+      "main": [
+        [
+          {
+            "node": "Report weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report weather": {
+      "main": [
+        [
+          {
+            "node": "Report message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report message": {
+      "main": [
+        [
+          {
+            "node": "To each chat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To each chat": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Help message": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Set command menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check alerts": {
+      "main": [
+        [
+          {
+            "node": "Any alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any alerts?": {
+      "main": [
+        [
+          {
+            "node": "Alerts to send",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Alerts to send": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" font-family="Arial, Helvetica, sans-serif">
+  <rect width="980" height="560" fill="#ffffff"/>
+  <text x="30" y="40" font-size="24" font-weight="bold" fill="#18261D">AgriSense field node: wiring</text>
+  <text x="30" y="64" font-size="14" fill="#5B6B60">Arduino Nano + DHT11 module + DS18B20 probe + analog soil moisture sensor. Power comes from the USB cable.</text>
+
+  <!-- breadboard power rails -->
+  <rect x="30" y="88" width="920" height="64" rx="6" fill="#F2F2EE" stroke="#C9C9C0"/>
+  <line x1="45" y1="106" x2="935" y2="106" stroke="#D0021B" stroke-width="4"/>
+  <line x1="45" y1="134" x2="935" y2="134" stroke="#222" stroke-width="4"/>
+  <text x="40" y="100" font-size="12" fill="#D0021B">+5V rail</text>
+  <text x="40" y="150" font-size="12" fill="#222">GND rail</text>
+
+  <!-- ===== DHT11 ===== -->
+  <path d="M100 210 V106" stroke="#D0021B" stroke-width="3"/><circle cx="100" cy="106" r="5" fill="#D0021B"/>
+  <path d="M170 210 V134" stroke="#222" stroke-width="3"/><circle cx="170" cy="134" r="5" fill="#222"/>
+  <rect x="75" y="210" width="120" height="100" rx="6" fill="#2D72B8"/>
+  <g font-size="11" fill="#fff" text-anchor="middle"><text x="100" y="226">VCC</text><text x="135" y="226">DATA</text><text x="170" y="226">GND</text></g>
+  <text x="135" y="262" font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">DHT11</text>
+  <text x="135" y="282" font-size="12" fill="#fff" text-anchor="middle">air temp + humidity</text>
+  <path d="M135 310 V372 H500 V406" stroke="#2E8B57" stroke-width="3" fill="none"/>
+  <text x="150" y="364" font-size="13" fill="#2E8B57">DATA to D2</text>
+
+  <!-- ===== Nano ===== -->
+  <path d="M410 412 V340 H290 V106" stroke="#D0021B" stroke-width="4" fill="none"/><circle cx="290" cy="106" r="5" fill="#D0021B"/>
+  <path d="M450 412 V320 H320 V134" stroke="#222" stroke-width="4" fill="none"/><circle cx="320" cy="134" r="5" fill="#222"/>
+  <rect x="380" y="400" width="230" height="105" rx="8" fill="#1F6FB2"/>
+  <g font-size="12" fill="#fff" text-anchor="middle">
+    <circle cx="410" cy="412" r="6" fill="#FFD54A"/><text x="410" y="436">5V</text>
+    <circle cx="450" cy="412" r="6" fill="#FFD54A"/><text x="450" y="436">GND</text>
+    <circle cx="500" cy="412" r="6" fill="#FFD54A"/><text x="500" y="436">D2</text>
+    <circle cx="545" cy="412" r="6" fill="#FFD54A"/><text x="545" y="436">D3</text>
+    <circle cx="590" cy="412" r="6" fill="#FFD54A"/><text x="590" y="436">A0</text>
+  </g>
+  <text x="495" y="470" font-size="20" font-weight="bold" fill="#fff" text-anchor="middle">Arduino Nano</text>
+  <rect x="465" y="500" width="60" height="22" rx="4" fill="#BFC5CC"/>
+  <text x="495" y="540" font-size="12" fill="#5B6B60" text-anchor="middle">USB to laptop</text>
+
+  <!-- ===== DS18B20 ===== -->
+  <path d="M690 210 V106" stroke="#D0021B" stroke-width="3"/><circle cx="690" cy="106" r="5" fill="#D0021B"/>
+  <path d="M770 210 V134" stroke="#222" stroke-width="3"/><circle cx="770" cy="134" r="5" fill="#222"/>
+  <rect x="665" y="210" width="130" height="100" rx="6" fill="#55595E"/>
+  <g font-size="11" fill="#fff" text-anchor="middle"><text x="690" y="226">red</text><text x="730" y="226">yellow</text><text x="770" y="226">black</text></g>
+  <text x="730" y="262" font-size="18" font-weight="bold" fill="#fff" text-anchor="middle">DS18B20</text>
+  <text x="730" y="282" font-size="12" fill="#fff" text-anchor="middle">soil temp probe</text>
+  <path d="M730 310 V378 H545 V406" stroke="#DAA520" stroke-width="3" fill="none"/>
+  <text x="610" y="372" font-size="13" fill="#B8860B">yellow to D3</text>
+  <!-- pull-up resistor between yellow and +5V -->
+  <circle cx="730" cy="345" r="4" fill="#DAA520"/>
+  <path d="M730 345 H640 V340 l-8 -5 l16 -10 l-16 -10 l16 -10 l-16 -10 l8 -5 V170 H655 V106" stroke="#8B4513" stroke-width="2.5" fill="none"/>
+  <circle cx="655" cy="106" r="5" fill="#8B4513"/>
+  <rect x="560" y="250" width="66" height="62" rx="4" fill="#FFF7E6" stroke="#E0B060"/>
+  <text x="593" y="268" font-size="12" font-weight="bold" fill="#8B4513" text-anchor="middle">4.7 kΩ</text>
+  <text x="593" y="284" font-size="11" fill="#8B4513" text-anchor="middle">pull-up,</text>
+  <text x="593" y="300" font-size="11" fill="#8B4513" text-anchor="middle">10 kΩ ok</text>
+
+  <!-- ===== Soil moisture ===== -->
+  <path d="M845 210 V106" stroke="#D0021B" stroke-width="3"/><circle cx="845" cy="106" r="5" fill="#D0021B"/>
+  <path d="M875 210 V134" stroke="#222" stroke-width="3"/><circle cx="875" cy="134" r="5" fill="#222"/>
+  <rect x="825" y="210" width="125" height="100" rx="6" fill="#1E5631"/>
+  <g font-size="11" fill="#fff" text-anchor="middle"><text x="845" y="226">VCC</text><text x="875" y="226">GND</text><text x="905" y="226">AO</text><text x="932" y="226" fill="#9DBFA6">DO</text></g>
+  <text x="887" y="262" font-size="17" font-weight="bold" fill="#fff" text-anchor="middle">Soil moisture</text>
+  <text x="887" y="282" font-size="12" fill="#fff" text-anchor="middle">module + fork</text>
+  <path d="M905 310 V390 H590 V406" stroke="#8A2BE2" stroke-width="3" fill="none"/>
+  <text x="760" y="408" font-size="13" fill="#8A2BE2">AO to A0 (DO unused)</text>
+  <text x="897" y="330" font-size="11" fill="#5B6B60" text-anchor="end">fork goes in the soil</text>
+</svg>

@@ -1,0 +1,58 @@
+"""Reference text shown alongside predictions."""
+
+CROP_NAMES = {
+    "kidneybeans": "Kidney beans", "pigeonpeas": "Pigeon pea (tur)", "mothbeans": "Moth bean",
+    "mungbean": "Mung bean", "blackgram": "Black gram (urad)", "chickpea": "Chickpea",
+    "muskmelon": "Muskmelon", "watermelon": "Watermelon", "pomegranate": "Pomegranate",
+}
+
+LEAF_INFO = {
+    "Healthy": dict(cause="-", symptoms="Uniform green colour, no spots or curling.",
+                    action="No treatment needed. Keep monitoring weekly."),
+    "Bacterial spot": dict(cause="Xanthomonas spp. (bacteria)",
+                           symptoms="Small dark, water-soaked spots that turn brown with yellow halos.",
+                           action="Copper-based spray, use disease-free seed, avoid overhead irrigation."),
+    "Early blight": dict(cause="Alternaria solani (fungus)",
+                         symptoms="Brown spots with concentric 'target' rings, starting on older leaves.",
+                         action="Remove lower infected leaves, mulch, mancozeb/chlorothalonil spray, rotate crops."),
+    "Late blight": dict(cause="Phytophthora infestans (water mould)",
+                        symptoms="Large greasy grey-green patches, white growth under leaves in humid weather.",
+                        action="Urgent: remove infected plants, metalaxyl + mancozeb spray, keep foliage dry."),
+    "Leaf Mold": dict(cause="Passalora fulva (fungus)",
+                      symptoms="Yellow patches on top, olive-green velvety mould underneath.",
+                      action="Improve ventilation, keep humidity below 85%, remove affected leaves."),
+    "Septoria leaf spot": dict(cause="Septoria lycopersici (fungus)",
+                               symptoms="Many small round spots with dark borders and grey centres.",
+                               action="Remove crop debris, fungicide spray, avoid splashing water, rotate crops."),
+    "Spider mites": dict(cause="Tetranychus urticae (mite)",
+                         symptoms="Fine yellow speckling, bronzing and thin webbing under leaves.",
+                         action="Spray plants with water, neem oil or a miticide; avoid drought stress."),
+    "Target Spot": dict(cause="Corynespora cassiicola (fungus)",
+                        symptoms="Brown lesions with light centres and concentric rings.",
+                        action="Fungicide spray, prune for airflow, remove infected leaves."),
+    "Yellow leaf curl virus": dict(cause="TYLCV, spread by whiteflies",
+                                   symptoms="Leaves curl upward, yellow edges, stunted plants.",
+                                   action="Control whiteflies (yellow sticky traps, neem), uproot infected plants, resistant varieties."),
+    "Mosaic virus": dict(cause="Tomato mosaic virus (ToMV)",
+                         symptoms="Light/dark green mottling, distorted or fern-like leaves.",
+                         action="No cure: remove plants, disinfect tools and hands, use resistant varieties."),
+}
+
+BIG_DATA_SOURCES = [
+    dict(source="IoT field sensors", example="This project's Arduino node (DHT11, DS18B20, soil moisture)",
+         type="Streaming, time-series", v="Velocity", used=True),
+    dict(source="Government crop statistics", example="data.gov.in district-wise Area-Production-Yield (APY)",
+         type="Structured, historical", v="Volume", used=True),
+    dict(source="Soil health / lab tests", example="Soil Health Card portal (N, P, K, pH), crop recommendation dataset",
+         type="Structured", v="Variety", used=True),
+    dict(source="Weather services", example="IMD, Open-Meteo forecast API (used live on the dashboard)",
+         type="API / time-series", v="Velocity", used=True),
+    dict(source="Plant image datasets", example="PlantVillage (54k leaf images), farmer smartphone photos",
+         type="Unstructured images", v="Variety", used=True),
+    dict(source="Satellite remote sensing", example="Sentinel-2 / Landsat NDVI, ISRO Bhuvan, MODIS",
+         type="Raster imagery (TB/day)", v="Volume", used=False),
+    dict(source="Market prices", example="Agmarknet / e-NAM mandi prices",
+         type="Structured, daily", v="Value", used=False),
+    dict(source="Drones & farm machinery", example="Multispectral drone surveys, tractor telematics",
+         type="Images, telemetry", v="Volume", used=False),
+]

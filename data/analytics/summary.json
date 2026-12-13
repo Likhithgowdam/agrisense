@@ -1,0 +1,613 @@
+{
+  "totals": {
+    "records": 227639,
+    "states": 33,
+    "districts": 646,
+    "crops": 99,
+    "years": "1997-2015"
+  },
+  "mapreduce": {
+    "partitions": 33,
+    "workers": 2,
+    "worker_pids": 2,
+    "rows": 227639,
+    "intermediate_pairs": 13152,
+    "map_seconds": 1.58,
+    "total_seconds": 1.59
+  },
+  "top_crops_area": [
+    {
+      "crop": "Rice",
+      "area_mha": 737.64,
+      "production_mt": 1594.7,
+      "yield_t_ha": 2.16
+    },
+    {
+      "crop": "Wheat",
+      "area_mha": 463.06,
+      "production_mt": 1294.29,
+      "yield_t_ha": 2.8
+    },
+    {
+      "crop": "Bajra",
+      "area_mha": 138.16,
+      "production_mt": 129.38,
+      "yield_t_ha": 0.94
+    },
+    {
+      "crop": "Jowar",
+      "area_mha": 137.29,
+      "production_mt": 113.47,
+      "yield_t_ha": 0.83
+    },
+    {
+      "crop": "Soyabean",
+      "area_mha": 135.18,
+      "production_mt": 141.77,
+      "yield_t_ha": 1.05
+    },
+    {
+      "crop": "Maize",
+      "area_mha": 120.57,
+      "production_mt": 265.05,
+      "yield_t_ha": 2.2
+    },
+    {
+      "crop": "Gram",
+      "area_mha": 117.86,
+      "production_mt": 98.57,
+      "yield_t_ha": 0.84
+    },
+    {
+      "crop": "Groundnut",
+      "area_mha": 101.99,
+      "production_mt": 110.4,
+      "yield_t_ha": 1.08
+    },
+    {
+      "crop": "Rapeseed &Mustard",
+      "area_mha": 86.53,
+      "production_mt": 90.76,
+      "yield_t_ha": 1.05
+    },
+    {
+      "crop": "Sugarcane",
+      "area_mha": 76.32,
+      "production_mt": 5247.3,
+      "yield_t_ha": 68.75
+    }
+  ],
+  "yield_trend": {
+    "Rice": [
+      {
+        "year": 1998,
+        "yield_t_ha": 2.034
+      },
+      {
+        "year": 1999,
+        "yield_t_ha": 2.115
+      },
+      {
+        "year": 2000,
+        "yield_t_ha": 1.933
+      },
+      {
+        "year": 2001,
+        "yield_t_ha": 2.108
+      },
+      {
+        "year": 2002,
+        "yield_t_ha": 1.752
+      },
+      {
+        "year": 2003,
+        "yield_t_ha": 2.012
+      },
+      {
+        "year": 2004,
+        "yield_t_ha": 1.98
+      },
+      {
+        "year": 2005,
+        "yield_t_ha": 2.059
+      },
+      {
+        "year": 2006,
+        "yield_t_ha": 2.107
+      },
+      {
+        "year": 2007,
+        "yield_t_ha": 2.204
+      },
+      {
+        "year": 2008,
+        "yield_t_ha": 2.178
+      },
+      {
+        "year": 2009,
+        "yield_t_ha": 2.156
+      },
+      {
+        "year": 2010,
+        "yield_t_ha": 2.266
+      },
+      {
+        "year": 2011,
+        "yield_t_ha": 2.42
+      },
+      {
+        "year": 2012,
+        "yield_t_ha": 2.39
+      },
+      {
+        "year": 2013,
+        "yield_t_ha": 2.511
+      },
+      {
+        "year": 2014,
+        "yield_t_ha": 2.639
+      }
+    ],
+    "Wheat": [
+      {
+        "year": 1998,
+        "yield_t_ha": 2.618
+      },
+      {
+        "year": 1999,
+        "yield_t_ha": 2.778
+      },
+      {
+        "year": 2000,
+        "yield_t_ha": 2.7
+      },
+      {
+        "year": 2001,
+        "yield_t_ha": 2.74
+      },
+      {
+        "year": 2002,
+        "yield_t_ha": 2.615
+      },
+      {
+        "year": 2003,
+        "yield_t_ha": 2.725
+      },
+      {
+        "year": 2004,
+        "yield_t_ha": 2.597
+      },
+      {
+        "year": 2005,
+        "yield_t_ha": 2.568
+      },
+      {
+        "year": 2006,
+        "yield_t_ha": 2.769
+      },
+      {
+        "year": 2007,
+        "yield_t_ha": 2.872
+      },
+      {
+        "year": 2008,
+        "yield_t_ha": 2.904
+      },
+      {
+        "year": 2009,
+        "yield_t_ha": 2.887
+      },
+      {
+        "year": 2010,
+        "yield_t_ha": 3.066
+      },
+      {
+        "year": 2011,
+        "yield_t_ha": 3.192
+      },
+      {
+        "year": 2012,
+        "yield_t_ha": 3.307
+      },
+      {
+        "year": 2013,
+        "yield_t_ha": 2.981
+      },
+      {
+        "year": 2014,
+        "yield_t_ha": 2.396
+      }
+    ],
+    "Maize": [
+      {
+        "year": 1998,
+        "yield_t_ha": 1.786
+      },
+      {
+        "year": 1999,
+        "yield_t_ha": 1.799
+      },
+      {
+        "year": 2000,
+        "yield_t_ha": 1.827
+      },
+      {
+        "year": 2001,
+        "yield_t_ha": 1.998
+      },
+      {
+        "year": 2002,
+        "yield_t_ha": 1.681
+      },
+      {
+        "year": 2003,
+        "yield_t_ha": 2.054
+      },
+      {
+        "year": 2004,
+        "yield_t_ha": 1.87
+      },
+      {
+        "year": 2005,
+        "yield_t_ha": 2.001
+      },
+      {
+        "year": 2006,
+        "yield_t_ha": 1.893
+      },
+      {
+        "year": 2007,
+        "yield_t_ha": 2.358
+      },
+      {
+        "year": 2008,
+        "yield_t_ha": 2.278
+      },
+      {
+        "year": 2009,
+        "yield_t_ha": 2.051
+      },
+      {
+        "year": 2010,
+        "yield_t_ha": 2.595
+      },
+      {
+        "year": 2011,
+        "yield_t_ha": 2.715
+      },
+      {
+        "year": 2012,
+        "yield_t_ha": 2.718
+      },
+      {
+        "year": 2013,
+        "yield_t_ha": 3.352
+      },
+      {
+        "year": 2014,
+        "yield_t_ha": 2.758
+      }
+    ],
+    "Groundnut": [
+      {
+        "year": 1998,
+        "yield_t_ha": 1.231
+      },
+      {
+        "year": 1999,
+        "yield_t_ha": 0.804
+      },
+      {
+        "year": 2000,
+        "yield_t_ha": 1.032
+      },
+      {
+        "year": 2001,
+        "yield_t_ha": 1.118
+      },
+      {
+        "year": 2002,
+        "yield_t_ha": 0.696
+      },
+      {
+        "year": 2003,
+        "yield_t_ha": 1.359
+      },
+      {
+        "year": 2004,
+        "yield_t_ha": 0.999
+      },
+      {
+        "year": 2005,
+        "yield_t_ha": 1.178
+      },
+      {
+        "year": 2006,
+        "yield_t_ha": 0.896
+      },
+      {
+        "year": 2007,
+        "yield_t_ha": 1.474
+      },
+      {
+        "year": 2008,
+        "yield_t_ha": 1.04
+      },
+      {
+        "year": 2009,
+        "yield_t_ha": 0.96
+      },
+      {
+        "year": 2010,
+        "yield_t_ha": 1.384
+      },
+      {
+        "year": 2011,
+        "yield_t_ha": 1.213
+      },
+      {
+        "year": 2012,
+        "yield_t_ha": 0.899
+      },
+      {
+        "year": 2013,
+        "yield_t_ha": 1.157
+      },
+      {
+        "year": 2014,
+        "yield_t_ha": 0.887
+      }
+    ],
+    "Jowar": [
+      {
+        "year": 1998,
+        "yield_t_ha": 0.87
+      },
+      {
+        "year": 1999,
+        "yield_t_ha": 0.851
+      },
+      {
+        "year": 2000,
+        "yield_t_ha": 0.775
+      },
+      {
+        "year": 2001,
+        "yield_t_ha": 0.772
+      },
+      {
+        "year": 2002,
+        "yield_t_ha": 0.755
+      },
+      {
+        "year": 2003,
+        "yield_t_ha": 0.715
+      },
+      {
+        "year": 2004,
+        "yield_t_ha": 0.784
+      },
+      {
+        "year": 2005,
+        "yield_t_ha": 0.894
+      },
+      {
+        "year": 2006,
+        "yield_t_ha": 0.825
+      },
+      {
+        "year": 2007,
+        "yield_t_ha": 1.037
+      },
+      {
+        "year": 2008,
+        "yield_t_ha": 0.907
+      },
+      {
+        "year": 2009,
+        "yield_t_ha": 0.857
+      },
+      {
+        "year": 2010,
+        "yield_t_ha": 0.926
+      },
+      {
+        "year": 2011,
+        "yield_t_ha": 0.934
+      },
+      {
+        "year": 2012,
+        "yield_t_ha": 0.846
+      },
+      {
+        "year": 2013,
+        "yield_t_ha": 0.958
+      },
+      {
+        "year": 2014,
+        "yield_t_ha": 0.792
+      }
+    ]
+  },
+  "season_area": [
+    {
+      "season": "Kharif",
+      "area_mha": 1233.59
+    },
+    {
+      "season": "Rabi",
+      "area_mha": 936.01
+    },
+    {
+      "season": "Winter",
+      "area_mha": 218.87
+    },
+    {
+      "season": "Whole Year",
+      "area_mha": 214.19
+    },
+    {
+      "season": "Summer",
+      "area_mha": 69.93
+    },
+    {
+      "season": "Autumn",
+      "area_mha": 47.74
+    }
+  ],
+  "rice_state_yield": [
+    {
+      "state": "Punjab",
+      "yield_t_ha": 3.74
+    },
+    {
+      "state": "Andhra Pradesh",
+      "yield_t_ha": 3.04
+    },
+    {
+      "state": "Tamil Nadu",
+      "yield_t_ha": 3.04
+    },
+    {
+      "state": "Telangana",
+      "yield_t_ha": 2.9
+    },
+    {
+      "state": "Andaman and Nicobar Islands",
+      "yield_t_ha": 2.87
+    },
+    {
+      "state": "Haryana",
+      "yield_t_ha": 2.84
+    },
+    {
+      "state": "Karnataka",
+      "yield_t_ha": 2.64
+    },
+    {
+      "state": "Goa",
+      "yield_t_ha": 2.59
+    },
+    {
+      "state": "Puducherry",
+      "yield_t_ha": 2.55
+    },
+    {
+      "state": "West Bengal",
+      "yield_t_ha": 2.53
+    },
+    {
+      "state": "Tripura",
+      "yield_t_ha": 2.49
+    },
+    {
+      "state": "Manipur",
+      "yield_t_ha": 2.36
+    }
+  ],
+  "karnataka": {
+    "rows": 19936,
+    "top_crops": [
+      {
+        "crop": "Jowar",
+        "area_kha": 27390.9,
+        "yield_t_ha": 0.88
+      },
+      {
+        "crop": "Rice",
+        "area_kha": 24815.6,
+        "yield_t_ha": 2.64
+      },
+      {
+        "crop": "Maize",
+        "area_kha": 17036.8,
+        "yield_t_ha": 2.84
+      },
+      {
+        "crop": "Groundnut",
+        "area_kha": 15736.4,
+        "yield_t_ha": 0.7
+      },
+      {
+        "crop": "Ragi",
+        "area_kha": 14952.6,
+        "yield_t_ha": 1.57
+      },
+      {
+        "crop": "Sunflower",
+        "area_kha": 13222.3,
+        "yield_t_ha": 0.42
+      },
+      {
+        "crop": "Arhar/Tur",
+        "area_kha": 11026.4,
+        "yield_t_ha": 0.55
+      },
+      {
+        "crop": "Gram",
+        "area_kha": 10298.8,
+        "yield_t_ha": 0.58
+      },
+      {
+        "crop": "Moong(Green Gram)",
+        "area_kha": 6122.7,
+        "yield_t_ha": 0.22
+      },
+      {
+        "crop": "Bajra",
+        "area_kha": 6086.0,
+        "yield_t_ha": 0.71
+      }
+    ],
+    "districts": [
+      {
+        "district": "Gulbarga",
+        "area_kha": 14934.1
+      },
+      {
+        "district": "Bijapur",
+        "area_kha": 10276.3
+      },
+      {
+        "district": "Raichur",
+        "area_kha": 8394.0
+      },
+      {
+        "district": "Belgaum",
+        "area_kha": 8349.8
+      },
+      {
+        "district": "Bellary",
+        "area_kha": 6917.9
+      },
+      {
+        "district": "Tumkur",
+        "area_kha": 6796.7
+      },
+      {
+        "district": "Chitradurga",
+        "area_kha": 6294.4
+      },
+      {
+        "district": "Davangere",
+        "area_kha": 6269.9
+      },
+      {
+        "district": "Bagalkot",
+        "area_kha": 5061.8
+      },
+      {
+        "district": "Koppal",
+        "area_kha": 4708.3
+      },
+      {
+        "district": "Haveri",
+        "area_kha": 4473.5
+      },
+      {
+        "district": "Mysore",
+        "area_kha": 4207.7
+      }
+    ]
+  }
+}

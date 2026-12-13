@@ -1,0 +1,217 @@
+{
+  "task": "Tomato leaf disease detection (image classification, 10 classes)",
+  "dataset": "PlantVillage tomato subset - 3,199 leaf images",
+  "features": "Raw 224x224 photo; the network learns its own features",
+  "chosen": "YOLO11n-cls (CNN)",
+  "imgsz": 224,
+  "epochs": 15,
+  "train_seconds": 1710,
+  "holdout_accuracy": 0.9812,
+  "labels": [
+    "Bacterial spot",
+    "Early blight",
+    "Healthy",
+    "Late blight",
+    "Leaf Mold",
+    "Mosaic virus",
+    "Septoria leaf spot",
+    "Spider mites",
+    "Target Spot",
+    "Yellow leaf curl virus"
+  ],
+  "per_class": [
+    {
+      "label": "Bacterial spot",
+      "n": 64,
+      "recall": 0.984
+    },
+    {
+      "label": "Early blight",
+      "n": 64,
+      "recall": 0.953
+    },
+    {
+      "label": "Healthy",
+      "n": 64,
+      "recall": 1.0
+    },
+    {
+      "label": "Late blight",
+      "n": 64,
+      "recall": 0.969
+    },
+    {
+      "label": "Leaf Mold",
+      "n": 64,
+      "recall": 0.969
+    },
+    {
+      "label": "Mosaic virus",
+      "n": 64,
+      "recall": 1.0
+    },
+    {
+      "label": "Septoria leaf spot",
+      "n": 64,
+      "recall": 0.969
+    },
+    {
+      "label": "Spider mites",
+      "n": 64,
+      "recall": 1.0
+    },
+    {
+      "label": "Target Spot",
+      "n": 64,
+      "recall": 0.969
+    },
+    {
+      "label": "Yellow leaf curl virus",
+      "n": 64,
+      "recall": 1.0
+    }
+  ],
+  "confusion": [
+    [
+      63,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0
+    ],
+    [
+      1,
+      61,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      64,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      2,
+      0,
+      62,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      62,
+      0,
+      1,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      64,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      62,
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      64,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      62,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      64
+    ]
+  ],
+  "comparison": [
+    {
+      "model": "YOLO11n-cls (CNN)",
+      "accuracy": 0.9812
+    },
+    {
+      "model": "Random Forest",
+      "accuracy": 0.8891,
+      "macro_f1": 0.8891
+    },
+    {
+      "model": "Extra Trees",
+      "accuracy": 0.8719,
+      "macro_f1": 0.8712
+    },
+    {
+      "model": "SVM (RBF)",
+      "accuracy": 0.9062,
+      "macro_f1": 0.9062
+    }
+  ]
+}
