@@ -1,0 +1,5 @@
+{
+ "prior_weight": 0.75,
+ "healthy_floor": 0.7,
+ "chosen_by": "macro F1 - 0.5 x false-alert rate on calibration-photo reports"
+}

@@ -262,6 +262,17 @@ def recent(n=2000):
     return [dict(r) for r in reversed(rows)]
 
 
+def hourly_means(hours: int = 72, source: str | None = None):
+    """Hourly average air temperature and humidity for the last `hours` (for disease-weather rules offline)."""
+    from datetime import datetime, timedelta
+    since = (datetime.now() - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    with connect() as con:
+        rows = con.execute("SELECT substr(ts,1,13) h, AVG(air_t) t, AVG(hum) rh FROM sensor_readings "
+                           "WHERE ts>=? AND air_t IS NOT NULL AND hum IS NOT NULL" + (" AND source=?" if source else "") +
+                           " GROUP BY h ORDER BY h", (since, source) if source else (since,)).fetchall()
+    return [dict(time=r["h"] + ":00", t=r["t"], rh=r["rh"], rain=0.0) for r in rows]
+
+
 def count():
     with connect() as con:
         return con.execute("SELECT COUNT(*) FROM sensor_readings").fetchone()[0]

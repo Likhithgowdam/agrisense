@@ -1,0 +1,21 @@
+{
+  "name": "AgriSense Field Lab",
+  "short_name": "AgriSense",
+  "description": "Crop stress, pest and disease early warning: leaf check, weather risk, field map and expert review.",
+  "id": "/",
+  "start_url": "/#health",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F1E8",
+  "theme_color": "#F4F1E8",
+  "icons": [
+    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Check a leaf", "url": "/#health/new", "icons": [{"src": "/static/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Scouting map", "url": "/#health/map", "icons": [{"src": "/static/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

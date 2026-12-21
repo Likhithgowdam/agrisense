@@ -254,7 +254,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Telegram returned every message the bot received that was not yet marked as read.\n// They are answered only after \"Mark as read\" worked, so a message is never answered twice.\nconst updates = $('Get new messages').first().json.result || [];\nconst { token, telegram, agrisense } = $('Bot settings').first().json;   // carried along with each message\nconst out = [];\nfor (const u of updates) {\n  const m = u.message;\n  if (!m || !m.chat) continue;\n  // a photo (or an image sent as a file) is a leaf to check\n  const photo = (m.photo && m.photo.length) ? m.photo[m.photo.length - 1].file_id\n    : (m.document && /^image\\//.test(m.document.mime_type || '')) ? m.document.file_id : null;\n  // \"/status\", \"status\", \"/status@my_bot\" and \"Status\" all become \"status\"\n  const cmd = photo ? 'photo' : (m.text || '').trim().split(/\\s+/)[0].replace(/^\\//, '').split('@')[0].toLowerCase();\n  out.push({ json: { chat_id: m.chat.id, name: (m.from && m.from.first_name) || '', text: m.text || m.caption || '',\n                     cmd, file_id: photo, token, telegram, agrisense } });\n}\nreturn out;\n"
+        "jsCode": "// Telegram returned every message the bot received that was not yet marked as read.\n// They are answered only after \"Mark as read\" worked, so a message is never answered twice.\nconst updates = $('Get new messages').first().json.result || [];\nconst { token, telegram, agrisense } = $('Bot settings').first().json;   // carried along with each message\nconst out = [];\nfor (const u of updates) {\n  const m = u.message;\n  if (!m || !m.chat) continue;\n  // a photo (or an image sent as a file) is a leaf to check\n  const photo = (m.photo && m.photo.length) ? m.photo[m.photo.length - 1].file_id\n    : (m.document && /^image\\//.test(m.document.mime_type || '')) ? m.document.file_id : null;\n  // \"/status\", \"status\", \"/status@my_bot\" and \"Status\" all become \"status\"\n  let cmd = photo ? 'photo' : (m.text || '').trim().split(/\\s+/)[0].replace(/^\\//, '').split('@')[0].toLowerCase();\n  // /kannada, /hindi, /english (or the word in its own script) switch the answer language for this chat\n  const lang = { kannada: 'kannada', 'ಕನ್ನಡ': 'kannada', hindi: 'hindi', 'हिंदी': 'hindi', 'हिन्दी': 'hindi', english: 'english' }[cmd];\n  if (lang) cmd = 'lang';\n  out.push({ json: { chat_id: m.chat.id, name: (m.from && m.from.first_name) || '', text: m.text || m.caption || '',\n                     caption: m.caption || '', lang_code: (m.from && m.from.language_code) || '', lang: lang || '',\n                     cmd, file_id: photo, token, telegram, agrisense } });\n}\nreturn out;\n"
       },
       "id": "7e3e39ae-5eaa-4031-99f6-01d9601fd782",
       "name": "Split into commands",
@@ -388,6 +388,30 @@
               },
               "renameOutput": true,
               "outputKey": "report"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "394adc18-4781-4e86-b4e1-4edf57c6969d",
+                    "leftValue": "={{ $json.cmd }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "lang"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "lang"
             }
           ]
         },
@@ -591,6 +615,18 @@
               "parameterType": "formBinaryData",
               "name": "file",
               "inputDataFieldName": "data"
+            },
+            {
+              "name": "chat_id",
+              "value": "={{ $('Which command?').item.json.chat_id }}"
+            },
+            {
+              "name": "lang_code",
+              "value": "={{ $('Which command?').item.json.lang_code }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $('Which command?').item.json.caption }}"
             }
           ]
         }
@@ -607,7 +643,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// AgriSense did not answer: either app.py is not running, or the app.py that is running\n// is an older version without this command (it answers 404 Not Found / 405 Method Not Allowed).\nconst agriDown = (r, what) => /\\b40[45]\\b|not found|method not allowed/i.test(JSON.stringify(r.error || r.detail || ''))\n  ? `⚠️ The AgriSense running on the laptop is an older version, so ${what}. Stop server/app.py and start it again.`\n  : `⚠️ AgriSense is not answering, so ${what}. Is server/app.py running on the laptop?`;\nconst d = $json;\nconst { chat_id, token, telegram } = $('Photo link').item.json;\nif (!d.label) {\n  const e = JSON.stringify(d.error || '');\n  const text = /ECONNREFUSED|ETIMEDOUT|ECONNRESET|refused|timed out|\\b40[45]\\b|not found|method not allowed/i.test(e)\n    ? agriDown(d, 'the leaf could not be checked')\n    : '⚠️ I could not check that photo. Send one tomato leaf, close up, on a plain background.';\n  return { json: { chat_id, token, telegram, text, has_photo: false } };\n}\nconst pct = v => Math.round(v * 100);\nconst healthy = d.label === 'Healthy';\nconst lines = [`🍃 ${healthy ? 'Healthy leaf ✅' : d.label + ' ⚠️'} (${pct(d.confidence)}% sure)`];\nif (!healthy) {\n  lines.push(`Leaf area affected: ${d.severity.pct}% (${d.severity.level})`);\n  if (d.info.cause) lines.push(`Cause: ${d.info.cause}`);\n  if (d.info.action) lines.push(`What to do: ${d.info.action}`);\n} else if (d.info.action) lines.push(d.info.action);\nif (d.second && d.second.p >= 0.15) lines.push(`Could also be: ${d.second.label} (${pct(d.second.p)}%)`);\nlines.push('', `Right: symptom map (yellow = yellowing, orange = brown lesions, red = dead tissue, blue = pale spots)`,\n           `🔬 ${d.model} · ${d.ms} ms · saved to the warehouse`);\nreturn { json: { chat_id, token, telegram, text: lines.join('\\n').slice(0, 1000), has_photo: true },\n         binary: { photo: { data: d.image_b64, mimeType: 'image/jpeg', fileName: 'leaf-check.jpg' } } };\n",
+        "jsCode": "// AgriSense did not answer: either app.py is not running, or the app.py that is running\n// is an older version without this command (it answers 404 Not Found / 405 Method Not Allowed).\nconst agriDown = (r, what) => /\\b40[45]\\b|not found|method not allowed/i.test(JSON.stringify(r.error || r.detail || ''))\n  ? `⚠️ The AgriSense running on the laptop is an older version, so ${what}. Stop server/app.py and start it again.`\n  : `⚠️ AgriSense is not answering, so ${what}. Is server/app.py running on the laptop?`;\nconst d = $json;\nconst { chat_id, token, telegram } = $('Photo link').item.json;\nif (!d.label) {\n  const e = JSON.stringify(d.error || '');\n  const text = /ECONNREFUSED|ETIMEDOUT|ECONNRESET|refused|timed out|\\b40[45]\\b|not found|method not allowed/i.test(e)\n    ? agriDown(d, 'the leaf could not be checked')\n    : '⚠️ I could not check that photo. Send one tomato leaf, close up, on a plain background.';\n  return { json: { chat_id, token, telegram, text, has_photo: false } };\n}\nconst pct = v => Math.round(v * 100);\nconst healthy = d.label === 'Healthy';\nconst lines = [`🍃 ${healthy ? 'Healthy leaf ✅' : d.label + ' ⚠️'} (${pct(d.confidence)}% sure)`];\nif (!healthy) {\n  lines.push(`Leaf area affected: ${d.severity.pct}% (${d.severity.level})`);\n  if (d.info.cause) lines.push(`Cause: ${d.info.cause}`);\n  if (d.info.action) lines.push(`What to do: ${d.info.action}`);\n} else if (d.info.action) lines.push(d.info.action);\nif (d.second && d.second.p >= 0.15) lines.push(`Could also be: ${d.second.label} (${pct(d.second.p)}%)`);\nlines.push('', `Right: symptom map (yellow = yellowing, orange = brown lesions, red = dead tissue, blue = pale spots)`,\n           `🔬 ${d.model} · ${d.ms} ms · saved to the warehouse`);\nif (d.text) {\n  // crop-health engine answer in the farmer's language: the picture gets a short caption (Telegram stops captions\n  // at 1024 characters) and \"Send full advice\" sends the whole message right after it\n  const first = d.text.split('\\n').find(l => /^(⚠️|✅|❔|📷)/.test(l)) || lines[0];\n  return { json: { chat_id, token, telegram, text: `${first}\\n🗺 Right: damaged areas highlighted`.slice(0, 1000), has_photo: true, full: d.text.slice(0, 4000) },\n           binary: { photo: { data: d.image_b64, mimeType: 'image/jpeg', fileName: 'leaf-check.jpg' } } };\n}\nreturn { json: { chat_id, token, telegram, text: lines.join('\\n').slice(0, 1000), has_photo: true },\n         binary: { photo: { data: d.image_b64, mimeType: 'image/jpeg', fileName: 'leaf-check.jpg' } } };\n",
         "mode": "runOnceForEachItem"
       },
       "id": "7db418f9-326e-4b04-b160-fac003044271",
@@ -823,7 +859,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const name = $json.name ? ` ${$json.name}` : '';\nreturn { json: { chat_id: $json.chat_id, token: $json.token, telegram: $json.telegram, text:\n  `👋 Hi${name}! I'm the AgriSense field bot.\\n\\n` +\n  `/status – live readings and advice from the field\\n` +\n  `/weather – weather now, today and tomorrow\\n` +\n  `/report – today's report (also sent every morning at 7 to alert subscribers)\\n` +\n  `/alerts on – get a message when the field needs attention (/alerts off to stop)\\n` +\n  `📷 Send a photo of a tomato leaf and I'll check it for disease.` } };\n",
+        "jsCode": "const name = $json.name ? ` ${$json.name}` : '';\nreturn { json: { chat_id: $json.chat_id, token: $json.token, telegram: $json.telegram, text:\n  `👋 Hi${name}! I'm the AgriSense field bot.\\n\\n` +\n  `/status – live readings and advice from the field\\n` +\n  `/weather – weather now, today and tomorrow\\n` +\n  `/report – today's report (also sent every morning at 7 to alert subscribers)\\n` +\n  `/alerts on – get a message when the field needs attention (/alerts off to stop)\\n` +\n  `📷 Send a photo of a tomato leaf and I'll check it for disease, pests and plant stress. An expert reviews unsure cases and replies here.\\n` +\n  `/kannada · /hindi · /english – choose the language of my answers` } };\n",
         "mode": "runOnceForEachItem"
       },
       "id": "e1a9abfb-9423-4db0-948d-b4d93f344d38",
@@ -844,7 +880,7 @@
         "method": "POST",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "{\"commands\": [{\"command\": \"status\", \"description\": \"Live readings and advice from the field\"}, {\"command\": \"weather\", \"description\": \"Weather now, today and tomorrow\"}, {\"command\": \"report\", \"description\": \"Today's field report\"}, {\"command\": \"alerts\", \"description\": \"Alerts on or off (/alerts on, /alerts off)\"}, {\"command\": \"help\", \"description\": \"What I can do (send a leaf photo to check it)\"}]}"
+        "jsonBody": "{\"commands\": [{\"command\": \"status\", \"description\": \"Live readings and advice from the field\"}, {\"command\": \"weather\", \"description\": \"Weather now, today and tomorrow\"}, {\"command\": \"report\", \"description\": \"Today's field report\"}, {\"command\": \"alerts\", \"description\": \"Alerts on or off (/alerts on, /alerts off)\"}, {\"command\": \"kannada\", \"description\": \"ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರ (answers in Kannada)\"}, {\"command\": \"hindi\", \"description\": \"हिंदी में जवाब (answers in Hindi)\"}, {\"command\": \"english\", \"description\": \"Answers in English\"}, {\"command\": \"help\", \"description\": \"What I can do (send a leaf photo to check it)\"}]}"
       },
       "id": "67b111c2-2cd5-4656-b2f3-59c33ba2b2bc",
       "name": "Set command menu",
@@ -948,6 +984,116 @@
       "position": [
         3840,
         400
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.agrisense }}/api/bot/lang",
+        "options": {
+          "timeout": 5000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $json.chat_id }}"
+            },
+            {
+              "name": "lang",
+              "value": "={{ $json.lang }}"
+            }
+          ]
+        }
+      },
+      "id": "1b5f950f-a473-4f7b-a6dd-439e9f14bb31",
+      "name": "Save language",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2260,
+        620
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// AgriSense confirms the language in that language; if it is not answering, say so in English.\nconst r = $json;\nconst { chat_id, token, telegram } = $('Which command?').item.json;\nconst text = r.text || '⚠️ AgriSense is not answering, so the language could not be changed. Is server/app.py running on the laptop?';\nreturn { json: { chat_id, token, telegram, text } };\n",
+        "mode": "runOnceForEachItem"
+      },
+      "id": "24ddc302-62e7-473f-ae7c-3d1eaa683b95",
+      "name": "Language message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        620
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f49ede84-2954-4236-8a5a-88ac3c2fe16a",
+              "leftValue": "={{ $('Leaf message').item.json.full || '' }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "id": "ceddf9c4-8789-404f-8aef-cd50933d0f41",
+      "name": "Full advice?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3840,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Leaf message').item.json.telegram }}/bot{{ $('Leaf message').item.json.token }}/sendMessage",
+        "options": {
+          "timeout": 10000
+        },
+        "method": "POST",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "chat_id",
+              "value": "={{ $('Leaf message').item.json.chat_id }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $('Leaf message').item.json.full }}"
+            }
+          ]
+        }
+      },
+      "id": "f29b8884-0fe1-4c0b-8c5b-9656253b6796",
+      "name": "Send full advice",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4060,
+        200
       ],
       "onError": "continueRegularOutput"
     }
@@ -1110,6 +1256,13 @@
         [
           {
             "node": "Get report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Save language",
             "type": "main",
             "index": 0
           }
@@ -1365,6 +1518,51 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "Save language": {
+      "main": [
+        [
+          {
+            "node": "Language message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Language message": {
+      "main": [
+        [
+          {
+            "node": "Reply on Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply with picture": {
+      "main": [
+        [
+          {
+            "node": "Full advice?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Full advice?": {
+      "main": [
+        [
+          {
+            "node": "Send full advice",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
       ]
     }
   },

@@ -1,0 +1,20 @@
+<resources>
+    <!-- AgriSense forest green with a lime accent on cream, as Material 3 colour roles (light) -->
+    <color name="brand">#1F4D33</color>
+    <color name="accent">#C9F26B</color>
+    <color name="icon_bg">#FFFFFF</color>
+    <color name="md_primary">#1F4D33</color>
+    <color name="md_on_primary">#FFFFFF</color>
+    <color name="md_primary_container">#E6EFD9</color>
+    <color name="md_on_primary_container">#173D28</color>
+    <color name="md_secondary_container">#E6EFD9</color>
+    <color name="md_on_secondary_container">#173D28</color>
+    <color name="md_surface">#F7F4EC</color>
+    <color name="md_surface_container">#ECE8DA</color>
+    <color name="md_on_surface">#17201A</color>
+    <color name="md_on_surface_variant">#55605A</color>
+    <color name="md_outline">#7D8476</color>
+    <color name="md_outline_variant">#E2DDCD</color>
+    <color name="md_error">#B42318</color>
+    <color name="md_background">#F4F1E8</color>
+</resources>

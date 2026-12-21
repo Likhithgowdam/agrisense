@@ -11,3 +11,5 @@ scikit-image>=0.22
 pillow>=10
 joblib>=1.3
 onnxruntime>=1.18      # runs the YOLO leaf model (models/leaf_yolo.onnx)
+pymongo>=4.6          # field book in MongoDB Atlas (MONGODB_URI)
+mongomock>=4.1        # the same field book offline, saved to a JSON file

@@ -1,217 +1,305 @@
 {
-  "task": "Tomato leaf disease detection (image classification, 10 classes)",
-  "dataset": "PlantVillage tomato subset - 3,199 leaf images",
-  "features": "Raw 224x224 photo; the network learns its own features",
-  "chosen": "YOLO11n-cls (CNN)",
-  "imgsz": 224,
-  "epochs": 15,
-  "train_seconds": 1710,
-  "holdout_accuracy": 0.9812,
-  "labels": [
-    "Bacterial spot",
-    "Early blight",
-    "Healthy",
-    "Late blight",
-    "Leaf Mold",
-    "Mosaic virus",
-    "Septoria leaf spot",
-    "Spider mites",
-    "Target Spot",
-    "Yellow leaf curl virus"
+ "task": "Tomato leaf disease (10 classes), lab + field photos",
+ "dataset": "PlantVillage lab training split (2559 photos) + PlantDoc field photos (x3)",
+ "features": "Raw 224x224 photo; the network learns its own features",
+ "chosen": "YOLO11n-cls (CNN), lab + field",
+ "imgsz": 224,
+ "epochs": 12,
+ "train_seconds": 1588,
+ "labels": [
+  "Bacterial spot",
+  "Early blight",
+  "Healthy",
+  "Late blight",
+  "Leaf Mold",
+  "Mosaic virus",
+  "Septoria leaf spot",
+  "Spider mites",
+  "Target Spot",
+  "Yellow leaf curl virus"
+ ],
+ "comparison": [
+  {
+   "model": "YOLO11n-cls (CNN)",
+   "accuracy": 0.9812
+  },
+  {
+   "model": "Random Forest",
+   "accuracy": 0.8891,
+   "macro_f1": 0.8891
+  },
+  {
+   "model": "Extra Trees",
+   "accuracy": 0.8719,
+   "macro_f1": 0.8712
+  },
+  {
+   "model": "SVM (RBF)",
+   "accuracy": 0.9062,
+   "macro_f1": 0.9062
+  }
+ ],
+ "note": "Accuracy for this model is reported by pipeline/06_evaluate_crop_health.py (models/crop_health_eval.json).",
+ "holdout_accuracy": 0.9766,
+ "per_class": [
+  {
+   "label": "Bacterial spot",
+   "n": 64,
+   "recall": 0.984,
+   "precision": 0.955,
+   "f1": 0.969
+  },
+  {
+   "label": "Early blight",
+   "n": 64,
+   "recall": 0.938,
+   "precision": 0.938,
+   "f1": 0.938
+  },
+  {
+   "label": "Healthy",
+   "n": 64,
+   "recall": 1.0,
+   "precision": 1.0,
+   "f1": 1.0
+  },
+  {
+   "label": "Late blight",
+   "n": 64,
+   "recall": 0.969,
+   "precision": 0.969,
+   "f1": 0.969
+  },
+  {
+   "label": "Leaf Mold",
+   "n": 64,
+   "recall": 0.953,
+   "precision": 1.0,
+   "f1": 0.976
+  },
+  {
+   "label": "Mosaic virus",
+   "n": 64,
+   "recall": 1.0,
+   "precision": 0.985,
+   "f1": 0.992
+  },
+  {
+   "label": "Septoria leaf spot",
+   "n": 64,
+   "recall": 0.953,
+   "precision": 1.0,
+   "f1": 0.976
+  },
+  {
+   "label": "Spider mites",
+   "n": 64,
+   "recall": 1.0,
+   "precision": 0.955,
+   "f1": 0.977
+  },
+  {
+   "label": "Target Spot",
+   "n": 64,
+   "recall": 0.969,
+   "precision": 0.969,
+   "f1": 0.969
+  },
+  {
+   "label": "Yellow leaf curl virus",
+   "n": 64,
+   "recall": 1.0,
+   "precision": 1.0,
+   "f1": 1.0
+  }
+ ],
+ "confusion": [
+  [
+   63,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0
   ],
-  "per_class": [
-    {
-      "label": "Bacterial spot",
-      "n": 64,
-      "recall": 0.984
-    },
-    {
-      "label": "Early blight",
-      "n": 64,
-      "recall": 0.953
-    },
-    {
-      "label": "Healthy",
-      "n": 64,
-      "recall": 1.0
-    },
-    {
-      "label": "Late blight",
-      "n": 64,
-      "recall": 0.969
-    },
-    {
-      "label": "Leaf Mold",
-      "n": 64,
-      "recall": 0.969
-    },
-    {
-      "label": "Mosaic virus",
-      "n": 64,
-      "recall": 1.0
-    },
-    {
-      "label": "Septoria leaf spot",
-      "n": 64,
-      "recall": 0.969
-    },
-    {
-      "label": "Spider mites",
-      "n": 64,
-      "recall": 1.0
-    },
-    {
-      "label": "Target Spot",
-      "n": 64,
-      "recall": 0.969
-    },
-    {
-      "label": "Yellow leaf curl virus",
-      "n": 64,
-      "recall": 1.0
-    }
+  [
+   1,
+   60,
+   0,
+   2,
+   0,
+   0,
+   0,
+   0,
+   1,
+   0
   ],
-  "confusion": [
-    [
-      63,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0
-    ],
-    [
-      1,
-      61,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      1,
-      0
-    ],
-    [
-      0,
-      0,
-      64,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    [
-      0,
-      2,
-      0,
-      62,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      62,
-      0,
-      1,
-      1,
-      0,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      64,
-      0,
-      0,
-      0,
-      0
-    ],
-    [
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      62,
-      0,
-      1,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      64,
-      0,
-      0
-    ],
-    [
-      0,
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      1,
-      62,
-      0
-    ],
-    [
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      0,
-      64
-    ]
+  [
+   0,
+   0,
+   64,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
   ],
-  "comparison": [
-    {
-      "model": "YOLO11n-cls (CNN)",
-      "accuracy": 0.9812
-    },
-    {
-      "model": "Random Forest",
-      "accuracy": 0.8891,
-      "macro_f1": 0.8891
-    },
-    {
-      "model": "Extra Trees",
-      "accuracy": 0.8719,
-      "macro_f1": 0.8712
-    },
-    {
-      "model": "SVM (RBF)",
-      "accuracy": 0.9062,
-      "macro_f1": 0.9062
-    }
+  [
+   0,
+   2,
+   0,
+   62,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   0,
+   0,
+   61,
+   1,
+   0,
+   2,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   0,
+   0,
+   0,
+   64,
+   0,
+   0,
+   0,
+   0
+  ],
+  [
+   2,
+   1,
+   0,
+   0,
+   0,
+   0,
+   61,
+   0,
+   0,
+   0
+  ],
+  [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   64,
+   0,
+   0
+  ],
+  [
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   0,
+   1,
+   62,
+   0
+  ],
+  [
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0,
+   64
   ]
+ ],
+ "field_accuracy": 0.5741,
+ "field_per_class": [
+  {
+   "label": "Bacterial spot",
+   "n": 39,
+   "recall": 0.179,
+   "precision": 0.389,
+   "f1": 0.246
+  },
+  {
+   "label": "Early blight",
+   "n": 31,
+   "recall": 0.484,
+   "precision": 0.536,
+   "f1": 0.508
+  },
+  {
+   "label": "Healthy",
+   "n": 22,
+   "recall": 0.818,
+   "precision": 0.783,
+   "f1": 0.8
+  },
+  {
+   "label": "Late blight",
+   "n": 39,
+   "recall": 0.718,
+   "precision": 0.718,
+   "f1": 0.718
+  },
+  {
+   "label": "Leaf Mold",
+   "n": 31,
+   "recall": 0.548,
+   "precision": 0.415,
+   "f1": 0.472
+  },
+  {
+   "label": "Mosaic virus",
+   "n": 19,
+   "recall": 0.316,
+   "precision": 0.333,
+   "f1": 0.324
+  },
+  {
+   "label": "Septoria leaf spot",
+   "n": 53,
+   "recall": 0.717,
+   "precision": 0.576,
+   "f1": 0.639
+  },
+  {
+   "label": "Spider mites",
+   "n": 2,
+   "recall": 0.0,
+   "precision": 0.0,
+   "f1": 0.0
+  },
+  {
+   "label": "Yellow leaf curl virus",
+   "n": 27,
+   "recall": 0.815,
+   "precision": 0.733,
+   "f1": 0.772
+  }
+ ],
+ "evaluated": "2026-12-15T21:31:42"
 }

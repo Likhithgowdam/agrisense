@@ -4,7 +4,9 @@
 
 An Arduino in the field sends temperature, humidity and soil readings every 2 seconds. A Python server checks each reading, stores it, and combines it with government crop records, soil tests, weather data and leaf photos. Machine learning then recommends crops, forecasts yield and spots leaf disease, all on one dashboard that runs on your own computer.
 
-No Arduino? It runs with a built-in simulator.
+No Arduino? The dashboard still opens and shows sample readings so you can look around; alerts and crop-health checks only use real sensor data.
+
+**Try it online:** [your Space link] (runs the sensor simulator)
 
 ![Live field](docs/screenshots/live.jpg)
 
@@ -12,14 +14,15 @@ No Arduino? It runs with a built-in simulator.
 
 | Tab | What it does |
 |---|---|
+| **Crop health** | Early warning for stress, pests and disease: a leaf photo, the weather (Hutton days, wet hours, VPD), crop stage and field notes give a plot alert (green, yellow, orange, red) with IPM steps. Field map (2D, or a 3D field view built with three.js) with village hotspots and spread playback, a scouting route, an expert review queue, follow-ups that track better or worse, and farmer messages in English, Kannada and Hindi. **Today** gives the day-by-day risk for the next 3 days, the best hours to spray (dry for 6 hours after, light wind, 10–30 °C), the plots to visit first, and a plan to share on WhatsApp |
 | **Live field** | Live readings every 2 s, irrigation advice that waits for forecast rain, disease-risk scores, anomaly detection and alerts |
 | **History** | Every reading stored in a SQLite database. Filter by date, show anomalies only, export to CSV or Google Sheets |
 | **Crop advisor** | Recommends the best of 22 crops from a soil test and the live climate (Random Forest, 99.3% accuracy), and explains why |
 | **Yield forecast** | Predicts yield (t/ha) for any Indian district, crop and season (gradient boosting, R² 0.89 on unseen years), with drought what-ifs |
-| **Leaf disease** | Upload or photograph a tomato leaf: names the disease (YOLO CNN, 98.1% accuracy), maps the damage and suggests treatment |
+| **Leaf disease** | Upload or photograph a tomato leaf: names the disease (YOLO CNN, 97.7% on lab photos), maps the damage and suggests treatment |
 | **Data engine** | The data pipeline at work: run a MapReduce job, compare CSV with Parquet, query everything with SQL |
 
-Optional extras: a **Telegram bot** (via [n8n](https://n8n.io)) for status, weather, daily reports, alerts and leaf photos, and automatic **Google Sheets** sync.
+Optional extras: a **Telegram bot** (via [n8n](https://n8n.io)) for status, weather, daily reports, alerts and leaf checks in the farmer's language, automatic **Google Sheets** sync, light and dark themes (follows the phone or computer setting, with a switch in the header), and an **installable phone app**. (open the dashboard on a phone and choose *Install app* or *Add to Home screen*; it opens without signal and shows the last field map). There is also an **Android app (APK)** in [`android/`](android/README.md): build it in Android Studio and point it at the server.
 
 | | |
 |---|---|
@@ -31,7 +34,7 @@ Optional extras: a **Telegram bot** (via [n8n](https://n8n.io)) for status, weat
 You need **Python 3.11 or newer**.
 
 ```bash
-git clone https://github.com/<your-username>/agrisense.git
+git clone https://github.com/Likhithgowdam/agrisense.git
 cd agrisense
 python -m venv .venv
 # Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
@@ -46,12 +49,21 @@ On Windows you can instead double-click `setup_windows.bat` once, then `start_de
 Useful options:
 
 ```bash
-python server/app.py --sim            # always use the simulator
+python server/app.py --sim            # ignore any Arduino and show sample readings
 python server/app.py --port COM5      # use a specific serial port (/dev/ttyUSB0 on Linux)
 python server/app.py --host 0.0.0.0   # open the dashboard from a phone on the same Wi-Fi
 ```
 
-The badge in the header shows **Arduino on COMx** (green) or **Simulated sensors** (amber). Plug the board in while the server runs and it switches over within a few seconds. The simulator has buttons such as *Water the soil*, *Heat wave* and *Sensor fault* to try the alerts.
+The badge in the header shows **Arduino on COMx** (green) or **No sensor connected** (amber). Plug the board in while the server runs and it switches over within a few seconds.
+
+## Put it online
+
+- **Server:** a free Hugging Face Space (Docker). Double-click `deploy_hf.bat`, paste a Hugging Face write token, and it uploads the project; the Space builds and gives you a link like `https://YOUR-NAME-agrisense.hf.space`.
+- **Database:** add the `MONGODB_URI` and `ADMIN_PASSWORD` secrets to the Space so plots, checks and reviews are kept in MongoDB Atlas and survive restarts. Step by step: [docs/DEPLOY_ATLAS.md](docs/DEPLOY_ATLAS.md).
+- **Health check:** `/api/health` shows the database in use and how many records it holds.
+- **Tests:** `python -m pytest -q tests` (runs on a temporary offline database).
+
+Experts and admins sign in to review checks and change settings; farmers don't need an account.
 
 ## Hardware (optional)
 
@@ -101,9 +113,22 @@ flowchart LR
 |---|---|---|---|
 | Crop recommendation | 2,200 soil and climate records, 22 crops | Random Forest, chosen from 6 algorithms | 99.3% accuracy |
 | Yield forecast | 2.27 lakh district records, 1997–2015 | Histogram gradient boosting, trained on 1997–2011 and tested on 2012–2015 | R² 0.888 (baseline 0.851), median error 15.4% |
-| Leaf disease | 3,199 tomato leaf photos, 10 classes | YOLO11n-cls CNN, exported to ONNX (6 MB, runs on CPU) | 98.1% accuracy |
+| Leaf disease | 3,199 tomato lab photos + PlantDoc field photos, 10 classes | YOLO11n-cls CNN retrained on lab and field photos, temperature-calibrated, exported to ONNX (6 MB, runs on CPU) | 97.7% on lab photos, 57.4% on real field photos (lab-only model: 25.5%) |
 
 Metrics for every model are in `models/*_metrics.json` and on the **Data engine** tab.
+
+### Crop health evaluation
+
+`python pipeline/06_evaluate_crop_health.py` tests the whole crop-health engine on photos it never saw and writes `docs/evaluation.md` (also shown on **Crop health > How reliable is it?**):
+
+| Check | Result |
+|---|---|
+| Calibration on field photos | expected calibration error 0.255 → 0.073 |
+| Photo damage | dark 95%, bright 96%, half-covered 88%, JPEG 82%; blurred photos 52%, but 99% of them are caught by the photo check and asked to retake |
+| Answer only when sure | 42% of field photos answered without an expert, 75% right among those; the rest go to the expert queue |
+| Adding weather to the photo | accuracy 55.6% → 63.1%, F1 0.546 → 0.619 |
+| Disease vs plant stress | about 80% of abiotic stress recognised; 0.5% of diseases mistaken for stress |
+| Late blight lead time | 86% detected at the 0.65 risk threshold, median 8 days before the outbreak |
 
 ## Rebuilding from the raw data
 
@@ -128,7 +153,8 @@ The bot is an n8n workflow: `docs/n8n_agrisense_bot.json`.
 | `/weather` | weather at the field now, today and tomorrow |
 | `/report` | yesterday's summary, alerts and what to do today (also sent daily at 7 AM) |
 | `/alerts on` or `/alerts off` | start or stop automatic alerts |
-| a leaf photo | the diagnosis, % of the leaf affected and treatment, with the symptom map |
+| a leaf photo (a caption such as the plot name is kept) | the plot alert and IPM steps in the farmer's language, with the damage map; unsure cases go to the expert queue and the expert's answer comes back in the chat |
+| `/kannada`, `/hindi`, `/english` | answer in that language (otherwise the Telegram app language is used) |
 
 1. In Telegram, message **@BotFather**, send `/newbot` and copy the token.
 2. Start AgriSense and n8n (`npx n8n`), then open http://localhost:5678.
@@ -141,13 +167,33 @@ The workflow polls Telegram every 2 seconds, so it works on `localhost` without 
 
 On the **History** tab, open **Google Sheets** and follow the steps: paste the generated Apps Script into a new sheet, deploy it as a web app, and paste its URL back. New readings are then appended automatically.
 
+## Usage analytics (optional)
+
+AgriSense can report how it is used to [PostHog](https://posthog.com), so a pilot can show how many leaf checks were done, through which channel (web, Android app, Telegram), how many went to an expert and how quickly they were reviewed. It is off until you add a project token in `data/posthog.json` (kept out of git):
+
+```json
+{"key": "phc_your_project_token", "host": "https://us.i.posthog.com"}
+```
+
+or set `POSTHOG_KEY` and `POSTHOG_HOST`. Events carry outcomes only: screen names, check results (disease, alert level, confidence), review verdicts, route length and theme. No names, phone numbers, chat ids, photos, locations or message text are sent; clicks are not autocaptured and sessions are not recorded. Browsers with Do Not Track on, or a page opened with `?analytics=off`, send nothing.
+
+| Event | Sent by | When |
+|---|---|---|
+| `crop_check_done` | server | every saved check, from the web, the app or Telegram |
+| `expert_review_done` | server | an expert confirms, corrects or rejects a report |
+| `screen_viewed` | page | the screen changes (Today, Check, Plots, Review, …) |
+| `farmer_message_used` | page | Listen, Copy, Share, WhatsApp or Telegram on a farmer message |
+| `scouting_route_planned` | page | a route is planned |
+| `map_view_changed`, `theme_changed`, `demo_villages_loaded` | page | as named |
+
 ## Project structure
 
 ```
 agrisense/
+├── android/               Android app (APK): Kotlin, opens the dashboard with camera, location, speech and share
 ├── server/
 │   ├── app.py               FastAPI server: serial reader, WebSocket, REST API
-│   └── static/index.html    the dashboard (single page, Chart.js)
+│   └── static/              the dashboard (index.html, Chart.js, Leaflet), 3D field view (field3d.js, three.js), phone-app manifest and service worker
 ├── agrisense/               Python package
 │   ├── models.py            train and load the ML models
 │   ├── rules.py             irrigation, disease-risk and data-quality rules
@@ -156,6 +202,11 @@ agrisense/
 │   ├── bigdata.py           Data engine tab: pruning, benchmarks, compaction, SQL console
 │   ├── mrjob.py             the MapReduce job
 │   ├── leaf_yolo.py         YOLO leaf model (ONNX Runtime)
+│   ├── risk.py              crop-health engine: photo check, weather risk, crop stage, fusion, alert level, IPM steps
+│   ├── fieldbook.py         plots, field reports, outbreak warnings, map and follow-ups (SQLite)
+│   ├── i18n.py              farmer messages in English, Kannada and Hindi
+│   ├── datasets.py          the fixed lab and field photo splits used for training and evaluation
+│   ├── demo_field.py        synthetic demo villages (clearly marked) for trying the map
 │   ├── alerts.py            alert cooldowns and delivery
 │   └── gsheets.py           Google Sheets sync
 ├── pipeline/                ingest, analytics, weather download, model training, Spark job
@@ -174,11 +225,14 @@ Files created at runtime and kept out of git (see `.gitignore`): the Parquet lak
 
 - District-wise crop production statistics, Government of India ([data.gov.in](https://data.gov.in)), 1997–2015, and the crop recommendation dataset, both as published in [Harvestify](https://github.com/Gladiator07/Harvestify)
 - [PlantVillage](https://github.com/spMohanty/PlantVillage-Dataset) leaf images (Hughes and Salathé), tomato subset
+- [PlantDoc](https://github.com/pratikkayal/PlantDoc-Dataset) real field leaf photos (Singh et al., 2020), tomato subset
+- Icons: [Phosphor Icons](https://phosphoricons.com) (MIT); map: [Leaflet](https://leafletjs.com) with © OpenStreetMap tiles; 3D view: [three.js](https://threejs.org) (MIT)
 - Weather forecast from [Open-Meteo](https://open-meteo.com); historical weather from ERA5 (Copernicus / ECMWF) via Open-Meteo and from [NASA POWER](https://power.larc.nasa.gov)
 
 ## Limitations
 
-- The leaf model was trained on lab photos with plain backgrounds; real field photos will score lower.
+- The leaf model is right on about 57% of real field photos (98% on lab photos). The engine therefore answers alone only when it is confident and the answer stays the same across several views of the photo; everything else goes to an expert.
+- Weather-driven disease risk uses published rules (Hutton criteria, leaf-wetness hours), not a model trained on local outbreak records.
 - The DHT11 is a low-cost sensor (±2 °C, ±5% humidity), and resistive soil probes corrode over time.
 - Historical weather is a state-level average, and the crop records end in 2015.
 - N, P, K and pH come from a soil test card, not from a sensor.
@@ -186,3 +240,7 @@ Files created at runtime and kept out of git (see `.gitignore`): the Parquet lak
 ## License
 
 [MIT](LICENSE)
+
+## Photo credits
+
+Background photos are from Unsplash (free to use under the Unsplash License). Photographers and links are in `server/static/photos/CREDITS.txt`.

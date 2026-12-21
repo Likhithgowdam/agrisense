@@ -21,11 +21,11 @@ METRICS = MODELS / "leaf_yolo_metrics.json"
 
 
 class YoloLeaf:
-    def __init__(self):
+    def __init__(self, onnx=None, metrics=None):
         import onnxruntime as ort                      # ImportError -> caller falls back to the SVM
-        self.metrics = json.loads(METRICS.read_text())
+        self.metrics = json.loads((metrics or METRICS).read_text())
         self.labels = self.metrics["labels"]            # same order as the network's outputs
-        self.sess = ort.InferenceSession(str(ONNX), providers=["CPUExecutionProvider"])
+        self.sess = ort.InferenceSession(str(onnx or ONNX), providers=["CPUExecutionProvider"])
         self.inp = self.sess.get_inputs()[0].name
         self.size = int(self.metrics.get("imgsz", 224))
         self.classes_ = np.array(self.labels)
@@ -49,7 +49,8 @@ class YoloLeaf:
         return p
 
 
-def load():
-    if not (ONNX.exists() and METRICS.exists()):
-        raise FileNotFoundError("models/leaf_yolo.onnx not found")
-    return YoloLeaf()
+def load(onnx=None, metrics=None):
+    onnx, metrics = onnx or ONNX, metrics or METRICS
+    if not (onnx.exists() and metrics.exists()):
+        raise FileNotFoundError(f"{onnx.name} not found")
+    return YoloLeaf(onnx, metrics)

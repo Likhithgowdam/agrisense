@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">AgriSense</string>
+    <string name="setup_title">Server address</string>
+    <string name="setup_body">The app uses the online AgriSense server, so it works anywhere with internet.\n\nTo use your laptop instead (for the live field sensors, or with no internet), run on the laptop:\n\npython server/app.py --host 0.0.0.0\n\nConnect this phone to the same Wi-Fi and type the laptop\'s address, for example 192.168.1.5:8000.</string>
+    <string name="setup_cloud">Use the online server</string>
+    <string name="setup_hint">Server address</string>
+    <string name="setup_helper">For example 192.168.1.5:8000 or https://your-demo.hf.space</string>
+    <string name="setup_connect">Connect</string>
+    <string name="setup_checking">Checking…</string>
+    <string name="setup_empty">Type the server address</string>
+    <string name="setup_failed">No AgriSense server answered at this address. Check that the laptop and phone are on the same Wi-Fi and the server was started with --host 0.0.0.0.</string>
+    <string name="offline_title">Can\'t reach the server</string>
+    <string name="offline_body">AgriSense could not load from %1$s. Check the Wi-Fi and that the server is running.</string>
+    <string name="retry">Try again</string>
+    <string name="change_server">Change server</string>
+    <string name="choose_photo">Choose a leaf photo</string>
+    <string name="share_via">Share via</string>
+    <string name="downloading">Downloading %1$s</string>
+    <string name="no_app">No app on this phone can open this</string>
+    <string name="location_off">Location is turned off on this phone.</string>
+    <string name="location_denied">Location permission was refused.</string>
+    <string name="location_none">Your location could not be found.</string>
+</resources>

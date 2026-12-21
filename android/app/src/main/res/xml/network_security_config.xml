@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The AgriSense server usually runs on a laptop on the same Wi-Fi (http://192.168.x.x:8000),
+     so plain http is allowed. A hosted server (https) works as well. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

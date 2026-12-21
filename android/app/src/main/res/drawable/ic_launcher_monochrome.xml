@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AgriSense mark: a water hand holding three leaves, centred in the safe zone of a 108dp adaptive icon -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="23" android:translateY="23" android:scaleX="0.62" android:scaleY="0.62">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M30 12C14 22 6 40 8 58C10 78 28 94 50 95C63 95 74 91 83 84L79 79C73 83 65 85 58 84C54 83 52 80 54 78C56 76 60 77 62 79C64 81 68 81 71 78C66 73 58 70 49 71C39 72 30 68 23 59C17 50 16 37 20 27C22 21 26 15 30 12Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M41 14C53 4 76 5 88 17C92 22 95 28 95 33C88 26 78 22 66 22C58 22 50 24 44 27C41 23 39 18 41 14Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M27 27C29 30 32 31 36 30C50 25 70 25 83 32C92 37 97 46 97 56C97 60 96 63 94 66C90 57 83 50 73 46C62 42 49 42 38 45C32 43 28 38 27 32Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M33 46C35 49 38 50 42 49C55 45 68 47 78 54C88 61 92 71 90 81C89 84 87 87 85 89C84 79 79 71 70 67C61 63 51 63 43 65C38 62 34 57 33 51Z" />
+    </group>
+</vector>

@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import uvicorn
-from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Body, Depends, FastAPI, File, Form, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image
@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from agrisense import ANALYTICS, DATA_RAW, LAKE, MODELS, PROCESSED, SAMPLES, rules, warehouse  # noqa: E402
 from agrisense.alerts import Notifier  # noqa: E402
-from agrisense import bigdata, gsheets  # noqa: E402
+from agrisense import auth, bigdata, db, gsheets  # noqa: E402
 from agrisense.anomaly import AnomalyDetector  # noqa: E402
 from agrisense.knowledge import BIG_DATA_SOURCES, CROP_NAMES, LEAF_INFO  # noqa: E402
 from agrisense.leaf_features import extract  # noqa: E402
@@ -146,6 +146,8 @@ class Hub:
         if n is None:
             return
         sim = r["source"] == "simulator"
+        if sim:
+            return                       # sample readings (no sensor plugged in) never raise real alerts
         missing = [k for k in ("air_t", "hum", "soil_t") if r.get(k) is None]
         self.missing_streak = self.missing_streak + 1 if missing else 0
         if self.missing_streak == 3:
@@ -168,7 +170,7 @@ class Hub:
             return "No readings yet."
         fmt = lambda v, u: "no data" if v is None else f"{v}{u}"
         risks = [d for d in r.get("disease_risk") or [] if d["level"] != "Low"]
-        lines = [f"🌱 *AgriSense field status* ({'Arduino' if r['source'] == 'arduino' else 'simulator'})",
+        lines = [f"🌱 *AgriSense field status* ({'Arduino' if r['source'] == 'arduino' else 'no sensor connected, sample data'})",
                  f"🌡 Air: {fmt(r['air_t'], ' °C')}   💧 Humidity: {fmt(r['hum'], '%')}",
                  f"🟫 Soil moisture: {fmt(r['soil_pct'], '%')}   Soil temp: {fmt(r['soil_t'], ' °C')}",
                  f"🚿 {(r.get('irrigation') or {}).get('action', '-')}",
@@ -359,7 +361,8 @@ def load_models():
         y = leaf_yolo.load()
         M["leaf_svm"], M["leaf_svm_metrics"] = M.get("leaf_model"), M.get("leaf_model_metrics")
         M["leaf_model"], M["leaf_model_metrics"] = y, y.metrics
-        print(f"[models] leaf_model: {y.metrics.get('chosen')} ({y.metrics['holdout_accuracy'] * 100:.1f}% on held-out photos)")
+        acc = y.metrics.get("holdout_accuracy")
+        print(f"[models] leaf_model: {y.metrics.get('chosen')}" + (f" ({acc * 100:.1f}% on held-out lab photos)" if acc else ""))
     except ImportError:
         print("[models] leaf_model: YOLO needs onnxruntime (pip install onnxruntime); using the SVM for now")
     except Exception as e:
@@ -383,9 +386,61 @@ def load_models():
 
 # =================================================================== app
 SERVE: dict = {}          # host/port the server was started with (for the phone-scanning hint)
+
+
+def database_setup():
+    """Indexes, the old SQLite field book and the default admin, once per database (see db.setup)."""
+    from agrisense import fieldbook
+
+    def steps(d):
+        fieldbook.ensure_indexes(d)
+        n = fieldbook.import_sqlite(d)
+        if n:
+            print(f"[db] copied {n} rows from the old SQLite field book")
+        auth.setup_steps(d)
+    how = db.setup(steps)
+    auth.ensure_admin_from_env()
+    where = "MongoDB Atlas" if db.mode() == "mongodb" else f"offline file {db.offline_file().name}"
+    print(f"[db] {where}: {db.count():,} records ({'set up now' if how == 'done' else 'already set up'})")
+    if db.mode() == "mongodb" and not auth.has_admin():
+        print("[auth] no admin yet: set the ADMIN_PASSWORD secret, or admin pages stay locked")
+
+
+# ------------------------------------------------------------------ sign-in checks
+def _who(request: Request) -> dict | None:
+    h = request.headers.get("authorization", "")
+    return auth.read_token(h[7:].strip()) if h.lower().startswith("bearer ") else None
+
+
+def _locked() -> bool:
+    """Online, sign-in is always needed. Offline (the laptop), only once an admin exists."""
+    return db.mode() == "mongodb" or auth.has_admin()
+
+
+def _need(request: Request, roles: tuple[str, ...]):
+    if not _locked():
+        return None
+    if not auth.has_admin():
+        raise HTTPException(503, "Set the ADMIN_PASSWORD secret on the server and restart it, then sign in.")
+    u = _who(request)
+    if not u:
+        raise HTTPException(401, "Please sign in.")
+    if u["role"] not in roles:
+        raise HTTPException(403, "Only an admin can do this.")
+    return u
+
+
+def admin_required(request: Request):
+    return _need(request, ("admin",))
+
+
+def staff_required(request: Request):
+    """Expert review: an expert or an admin."""
+    return _need(request, ("admin", "expert"))
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     hub.loop = asyncio.get_running_loop()
+    database_setup()
     try:
         added = warehouse.backfill_from_lake(STREAM)
         if added:
@@ -403,6 +458,54 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="AgriSense", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def cache_headers(request: Request, call_next):
+    """Static files are cached by browsers and any CDN in front; photos, crops and three.js for a week."""
+    resp = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/") and "cache-control" not in resp.headers:
+        long = path.startswith(("/static/photos/", "/static/crops/", "/static/three/")) or path.endswith((".png", ".webp", ".woff2"))
+        resp.headers["Cache-Control"] = "public, max-age=604800" if long else "public, max-age=3600"
+    return resp
+
+
+@app.get("/api/health")
+def api_health():
+    """Is the server up, which database it uses, and how many field-book records it holds."""
+    try:
+        return {"ok": True, "db": db.mode(), "records": db.count(), "sign_in_required": _locked()}
+    except Exception as e:
+        raise HTTPException(503, f"database not reachable: {e}")
+
+
+@app.post("/api/auth/login")
+def auth_login(request: Request, body: dict = Body(...)):
+    addr = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    try:
+        r = auth.login(str(body.get("username") or ""), str(body.get("password") or ""), addr)
+    except auth.TooManyAttempts as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": str(e.wait_s)})
+    if not r:
+        raise HTTPException(401, "Wrong user name or password.")
+    return r
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    return {"user": _who(request), "sign_in_required": _locked()}
+
+
+@app.post("/api/auth/users")
+def auth_add_user(body: dict = Body(...), _=Depends(admin_required)):
+    """An admin adds an expert (or another admin)."""
+    try:
+        return auth.create_user(str(body.get("username") or ""), str(body.get("password") or ""), str(body.get("role") or "expert"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except Exception:
+        raise HTTPException(409, "That user name is taken.")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 (SAMPLES / "leaves").mkdir(parents=True, exist_ok=True)
 app.mount("/samples", StaticFiles(directory=SAMPLES), name="samples")
@@ -411,6 +514,18 @@ app.mount("/samples", StaticFiles(directory=SAMPLES), name="samples")
 @app.get("/")
 def index():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})   # always serve the newest page
+
+
+@app.get("/sw.js")
+def service_worker():
+    """Installable phone app: the worker must be served from the root so it can look after the whole site."""
+    return FileResponse(STATIC / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/manifest.webmanifest")
+def manifest():
+    return FileResponse(STATIC / "manifest.webmanifest", media_type="application/manifest+json")
 
 
 @app.websocket("/ws")
@@ -438,7 +553,7 @@ def status():
     return hub.status()
 
 
-@app.post("/api/calibrate")
+@app.post("/api/calibrate", dependencies=[Depends(admin_required)])
 def calibrate(body: dict = Body(...)):
     point = body.get("point")
     if point == "reset":
@@ -498,6 +613,50 @@ def _bot_state() -> dict:
         return {"subscribers": [], "last_alert_id": None}
 
 
+def _bot_queue(chat_id: int, text: str):
+    """A message for one chat (e.g. the expert's answer to a farmer's photo), sent by n8n's outbox poll."""
+    with BOT_LOCK:
+        st = _bot_state()
+        st.setdefault("direct", []).append(dict(chat_id=int(chat_id), text=text[:3900]))
+        BOT_FILE.write_text(json.dumps(st))
+
+
+def _bot_lang(chat_id, hint: str = "", caption: str = "") -> str:
+    """Language for a chat: a word in the photo caption > the chat's saved choice > Telegram's app language."""
+    words = {"kn": ("kn", "kannada", "ಕನ್ನಡ"), "hi": ("hi", "hindi", "हिंदी", "हिन्दी"), "en": ("en", "english")}
+    cap = (caption or "").strip().lower()
+    for code, ws in words.items():
+        if cap in ws or any(w in cap.split() for w in ws):
+            _bot_set_lang(chat_id, code)
+            return code
+    saved = _bot_state().get("langs", {}).get(str(chat_id))
+    if saved:
+        return saved
+    hint = (hint or "")[:2].lower()
+    return hint if hint in i18n.LANGS else "en"
+
+
+def _bot_set_lang(chat_id, lang: str):
+    with BOT_LOCK:
+        st = _bot_state()
+        st.setdefault("langs", {})[str(chat_id)] = lang
+        BOT_FILE.write_text(json.dumps(st))
+
+
+@app.post("/api/bot/lang")
+def bot_lang(body: dict = Body(...)):
+    """/kannada, /hindi, /english from Telegram: answer this chat in that language from now on."""
+    lang = {"kannada": "kn", "ಕನ್ನಡ": "kn", "kn": "kn", "hindi": "hi", "हिंदी": "hi", "hi": "hi", "english": "en", "en": "en"}.get(
+        str(body.get("lang", "")).strip().lower().lstrip("/"))
+    if not lang:
+        raise HTTPException(400, "lang must be kannada, hindi or english")
+    _bot_set_lang(body.get("chat_id"), lang)
+    text = {"en": "✅ I will answer in English. Send a photo of one tomato leaf to check it.",
+            "kn": "✅ ಇನ್ನು ಮುಂದೆ ಕನ್ನಡದಲ್ಲಿ ಉತ್ತರಿಸುತ್ತೇನೆ. ಪರೀಕ್ಷಿಸಲು ಒಂದು ಟೊಮೆಟೊ ಎಲೆಯ ಫೋಟೋ ಕಳುಹಿಸಿ.",
+            "hi": "✅ अब मैं हिंदी में जवाब दूँगा। जाँच के लिए टमाटर की एक पत्ती की फोटो भेजें।"}[lang]
+    return dict(lang=lang, text=text)
+
+
 @app.post("/api/bot/subscribe")
 def bot_subscribe(body: dict = Body(...)):
     """/alerts on | off from Telegram: add or remove this chat from the alert list."""
@@ -530,7 +689,12 @@ def bot_outbox():
     icon = {"critical": "🔴", "warning": "🟠", "info": "🟢"}
     msgs = [dict(chat_id=c, text=f"{icon.get(a['level'], '•')} {a['title']}\n{a['message']}\n🕒 {a['ts'][11:16]}")
             for a in rows for c in st["subscribers"]]
-    return dict(messages=msgs)
+    with BOT_LOCK:                                      # answers for one farmer (expert reviews)
+        st = _bot_state()
+        direct, st["direct"] = st.get("direct", []), []
+        if direct:
+            BOT_FILE.write_text(json.dumps(st))
+    return dict(messages=msgs + direct)
 
 
 @app.get("/api/bot/report")
@@ -551,9 +715,10 @@ def bot_report():
 
 
 @app.post("/api/bot/leaf")
-async def bot_leaf(file: UploadFile = File(...)):
-    """A leaf photo sent to the Telegram bot: diagnosis, treatment, and a picture
-    (the photo next to its symptom map) that n8n sends back."""
+async def bot_leaf(file: UploadFile = File(...), chat_id: int | None = Form(None), lang_code: str = Form(""),
+                   caption: str = Form("")):
+    """A leaf photo sent to the Telegram bot: the crop-health engine's answer in the farmer's language
+    (text), a picture (the photo next to its symptom map), and a report in the expert queue."""
     import base64
     if "leaf_model" not in M:
         raise HTTPException(503, "Leaf model not loaded")
@@ -565,6 +730,27 @@ async def bot_leaf(file: UploadFile = File(...)):
     img = _square(img).convert("RGB")
     d = _diagnose(img)
     best, top = d["top"][0], d["top"]
+    # crop-health engine: same path as the dashboard check, weather at the field location
+    text, rid = None, None
+    try:
+        lang = _bot_lang(chat_id, lang_code, caption)
+        ev = _photo_evidence(img)
+        hourly, wsrc, now = _hourly_weather(hub.loc["lat"], hub.loc["lon"])
+        sensor = {k: hub.latest.get(k) for k in ("air_t", "hum", "soil_pct", "soil_t")} if hub.latest and hub.source == "arduino" else None
+        nb = fieldbook.neighbour_pressure(hub.loc["lat"], hub.loc["lon"])
+        res = risk.assess(ev["probs"], ev["quality"], risk.weather_features(hourly, now), None, [], None, sensor,
+                          temperature=risk.load_temperature(), neighbour_pressure=nb, stab=ev["stab"])
+        res.update(weather_source=wsrc, nearby=nb, lesion=dict(pct=ev["sev"]["pct"], level=ev["sev"]["level"]))
+        res["progress"] = fieldbook.compare(fieldbook.previous_report(None, chat_id=chat_id), res, None) if chat_id else None
+        rid = fieldbook.add_report(dict(source="telegram", observations=[], thumb=ev["thumb"], result=res, chat_id=chat_id, lang=lang,
+                                        parent_id=(res["progress"] or {}).get("before", {}).get("id")))
+        foot = {"en": f"Report #{rid}" + (" · an expert will check it and reply here" if res["needs_expert"] else ""),
+                "kn": f"ವರದಿ #{rid}" + (" · ತಜ್ಞರು ಪರಿಶೀಲಿಸಿ ಇಲ್ಲಿ ಉತ್ತರಿಸುತ್ತಾರೆ" if res["needs_expert"] else ""),
+                "hi": f"रिपोर्ट #{rid}" + (" · विशेषज्ञ जाँचकर यहीं जवाब देंगे" if res["needs_expert"] else "")}[lang]
+        text = i18n.advisory(res, lang, None, progress=res.get("progress")) + "\n" + foot
+        _ph_check(res, "telegram", True)
+    except Exception as e:
+        print("[bot] crop-health check failed, sending the basic answer:", e)
     try:
         warehouse.insert_leaf_scans([_scan_row(d, img, "telegram", file.filename or "telegram.jpg")])
     except Exception as e:
@@ -587,21 +773,7 @@ async def bot_leaf(file: UploadFile = File(...)):
                 second=dict(label=top[1]["label"], p=top[1]["p"]) if len(top) > 1 else None,
                 severity=dict(pct=sev["pct"], level=sev["level"], parts=[p for p in sev["parts"] if p["pct"] >= 1]),
                 info=LEAF_INFO.get(best["label"], {}), recall=recall, model=met.get("chosen"), ms=d["ms"],
-                image_b64=base64.b64encode(buf.getvalue()).decode())
-
-
-@app.post("/api/sim")
-def sim_event(body: dict = Body(...)):
-    ev = body.get("event")
-    if ev not in ("water", "dry", "humid", "heat", "fault", "normal"):
-        raise HTTPException(400, "unknown event")
-    if hub.source != "simulator":
-        raise HTTPException(409, "Real Arduino connected - interact with the sensors physically!")
-    if ev == "normal":
-        sim.event_until = 0
-    else:
-        sim.trigger(ev)
-    return {"ok": True, "event": ev}
+                image_b64=base64.b64encode(buf.getvalue()).decode(), text=text, report_id=rid)
 
 
 @app.get("/api/history.csv")
@@ -660,7 +832,7 @@ def gsheets_script():
     return Response(gsheets.script_text(), media_type="text/plain")
 
 
-@app.post("/api/gsheets/connect")
+@app.post("/api/gsheets/connect", dependencies=[Depends(admin_required)])
 def gsheets_connect(body: dict = Body(...)):
     try:
         return gsheets.connect(body.get("url", ""))
@@ -668,13 +840,13 @@ def gsheets_connect(body: dict = Body(...)):
         raise HTTPException(400, str(e))
 
 
-@app.post("/api/gsheets/disconnect")
+@app.post("/api/gsheets/disconnect", dependencies=[Depends(admin_required)])
 def gsheets_disconnect():
     gsheets.disconnect()
     return gsheets.status()
 
 
-@app.post("/api/gsheets/export")
+@app.post("/api/gsheets/export", dependencies=[Depends(admin_required)])
 def gsheets_export(body: dict = Body(default={})):
     try:
         return gsheets.export(body.get("start") or None, body.get("end") or None,
@@ -683,7 +855,7 @@ def gsheets_export(body: dict = Body(default={})):
         raise HTTPException(400, str(e))
 
 
-@app.post("/api/gsheets/auto")
+@app.post("/api/gsheets/auto", dependencies=[Depends(admin_required)])
 def gsheets_auto(body: dict = Body(...)):
     gsheets.set_auto(bool(body.get("on")))
     return gsheets.status()
@@ -695,7 +867,7 @@ def alerts_list(limit: int = 30):
                 channels=hub.notifier.channel_status() if hub.notifier else None)
 
 
-@app.post("/api/alerts/telegram")
+@app.post("/api/alerts/telegram", dependencies=[Depends(admin_required)])
 def telegram_connect(body: dict = Body(...)):
     try:
         ch = hub.notifier.connect_telegram(str(body.get("token") or ""))
@@ -705,7 +877,7 @@ def telegram_connect(body: dict = Body(...)):
     return ch
 
 
-@app.post("/api/alerts/telegram/disconnect")
+@app.post("/api/alerts/telegram/disconnect", dependencies=[Depends(admin_required)])
 def telegram_disconnect():
     try:
         return hub.notifier.disconnect_telegram()
@@ -713,7 +885,7 @@ def telegram_disconnect():
         raise HTTPException(400, str(e))
 
 
-@app.post("/api/alerts/n8n")
+@app.post("/api/alerts/n8n", dependencies=[Depends(admin_required)])
 def n8n_connect(body: dict = Body(...)):
     try:
         ch = hub.notifier.connect_n8n(str(body.get("url") or ""))
@@ -723,7 +895,7 @@ def n8n_connect(body: dict = Body(...)):
     return ch
 
 
-@app.post("/api/alerts/n8n/disconnect")
+@app.post("/api/alerts/n8n/disconnect", dependencies=[Depends(admin_required)])
 def n8n_disconnect():
     try:
         return hub.notifier.disconnect_n8n()
@@ -737,7 +909,7 @@ def n8n_workflow():
     return FileResponse(N8N_WORKFLOW, media_type="application/json", filename="AgriSense_n8n_workflow.json")
 
 
-@app.post("/api/alerts/test")
+@app.post("/api/alerts/test", dependencies=[Depends(admin_required)])
 def alerts_test():
     a = hub.notifier.raise_alert("test", "info", "Test alert",
                                  "AgriSense alerts are working. You'll get messages like this when the field needs attention.",
@@ -1056,6 +1228,421 @@ def symptom_map(img: Image.Image, size: int = 256, with_overlay: bool = True) ->
                 overlay=overlay_uri)
 
 
+# ============================================================ crop health (early warning)
+from agrisense import fieldbook, i18n, risk  # noqa: E402
+
+WX_CACHE: dict = {}
+WX_DIR = ROOT / "data" / "raw" / "weather_cache"
+
+
+def _hourly_weather(lat: float, lon: float, scenario: str | None = None) -> tuple[list[dict], str, datetime]:
+    """Hourly temperature, humidity and rain: 3 days back and 3 ahead.
+
+    Order: demo scenario if asked -> Open-Meteo (cached 1 h, kept on disk for offline use) -> the sensor stream."""
+    if scenario in risk.SCENARIOS:
+        return risk.scenario_hourly(scenario), f"Demo weather: {risk.SCENARIOS[scenario]['label']}", datetime.now()
+    key = f"{lat:.2f},{lon:.2f}"
+    hit = WX_CACHE.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return hit[1], hit[2], hit[3]
+    disk = WX_DIR / f"hourly_{key.replace(',', '_')}.json"
+    try:
+        import urllib.request
+        u = (f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+             "&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&past_days=3&forecast_days=4&timezone=auto")
+        with urllib.request.urlopen(u, timeout=8) as r:
+            js = json.loads(r.read())
+        WX_DIR.mkdir(parents=True, exist_ok=True)
+        disk.write_text(json.dumps(js))
+        src = "Open-Meteo (live)"
+    except Exception as e:
+        js = None
+        if disk.exists() and time.time() - disk.stat().st_mtime < 86400:
+            js = json.loads(disk.read_text())
+            src = "Open-Meteo (saved copy, internet unavailable)"
+        else:
+            print("[health] weather unavailable:", e)
+    if js:
+        from datetime import timezone, timedelta as _td
+        now = datetime.now(timezone.utc).replace(tzinfo=None) + _td(seconds=js.get("utc_offset_seconds", 0))
+        out = (risk.hourly_from_open_meteo(js), src, now)
+    else:
+        hist = warehouse.hourly_means(72, source="arduino")
+        out = (hist, "Field sensor history only (no forecast)" if hist else "No weather data (offline and no sensor history)", datetime.now())
+    WX_CACHE[key] = (time.time(), *out)
+    return out
+
+
+def _image_probs(img: Image.Image) -> list[float]:
+    mdl = M["leaf_model"]
+    if hasattr(mdl, "sess"):
+        p = mdl.predict_proba(img)
+    else:
+        p = sk(mdl.predict_proba, extract(img).reshape(1, -1))[0]
+    by = dict(zip(list(mdl.classes_), p))
+    return [float(by.get(l, 0.0)) for l in risk.LABELS]
+
+
+def _photo_evidence(img: Image.Image) -> dict:
+    """Everything the engine needs from one photo: quality check, model probabilities on the photo and
+    four variations (stability check), a 256 px copy to store, and the damaged-area map."""
+    img = _square(img.convert("RGB"))
+    vp = [_image_probs(v) for v in risk.tta_views(img)]
+    buf = io.BytesIO()
+    img.resize((256, 256), Image.BILINEAR).save(buf, "JPEG", quality=82)
+    return dict(img=img, quality=risk.image_quality(img), probs=vp[0], stab=risk.stability(vp),
+                thumb=buf.getvalue(), sev=symptom_map(img))
+
+
+@app.get("/api/health/eval")
+def health_eval():
+    """Evaluation results from pipeline/06_evaluate_crop_health.py (empty if it has not been run)."""
+    f = MODELS / "crop_health_eval.json"
+    if not f.exists():
+        raise HTTPException(404, "Run python pipeline/06_evaluate_crop_health.py first")
+    return json.loads(f.read_text())
+
+
+@app.get("/api/health/eval.md")
+def health_eval_md():
+    f = ROOT / "docs" / "evaluation.md"
+    if not f.exists():
+        raise HTTPException(404, "Run python pipeline/06_evaluate_crop_health.py first")
+    return Response(f.read_text(), media_type="text/markdown", headers={"Content-Disposition": "attachment; filename=crop_health_evaluation.md"})
+
+
+@app.get("/api/health/meta")
+def health_meta():
+    return dict(observations={k: v[0] for k, v in risk.OBSERVATIONS.items()}, patterns=risk.PATTERNS,
+                stages=risk.STAGES, labels=risk.LABELS, abiotic=risk.ABIOTIC,
+                scenarios={k: v["label"] for k, v in risk.SCENARIOS.items()},
+                temperature=risk.load_temperature())
+
+
+@app.get("/api/plots")
+def plots_list():
+    return fieldbook.list_plots()
+
+
+@app.post("/api/plots", dependencies=[Depends(staff_required)])
+def plots_add(body: dict = Body(...)):
+    if not (body.get("name") or "").strip():
+        raise HTTPException(400, "Plot name is required")
+    return fieldbook.get_plot(fieldbook.add_plot(body))
+
+
+@app.post("/api/plots/{pid}", dependencies=[Depends(staff_required)])
+def plots_update(pid: int, body: dict = Body(...)):
+    if not fieldbook.get_plot(pid):
+        raise HTTPException(404, "No such plot")
+    fieldbook.update_plot(pid, body)
+    return fieldbook.get_plot(pid)
+
+
+@app.post("/api/health/assess")
+async def health_assess(file: UploadFile | None = File(None), plot_id: int | None = Form(None),
+                        stage: str | None = Form(None), observations: str = Form(""), pattern: str | None = Form(None),
+                        incidence: float | None = Form(None), scenario: str | None = Form(None),
+                        parent_id: int | None = Form(None), source: str = Form("web"), save: bool = Form(True)):
+    """One crop-health check: optional leaf photo + plot context -> diagnosis, uncertainty, forecast, next steps."""
+    plot = fieldbook.get_plot(plot_id) if plot_id else None
+    if plot_id and not plot:
+        raise HTTPException(404, "No such plot")
+    obs = [o for o in observations.split(",") if o in risk.OBSERVATIONS]
+    stage = stage or (plot or {}).get("current_stage")
+    probs = quality = thumb = sev = stab = None
+    if file is not None and file.filename:
+        if "leaf_model" not in M:
+            raise HTTPException(503, "Leaf model not loaded")
+        try:
+            img = Image.open(io.BytesIO(await file.read()))
+            img.load()
+        except Exception:
+            raise HTTPException(400, "Not an image")
+        ev = _photo_evidence(img)
+        quality, probs, thumb, sev, stab = ev["quality"], ev["probs"], ev["thumb"], ev["sev"], ev["stab"]
+    lat = (plot or {}).get("lat") or hub.loc["lat"]
+    lon = (plot or {}).get("lon") or hub.loc["lon"]
+    hourly, wsrc, now = _hourly_weather(lat, lon, scenario)
+    wfeat = risk.weather_features(hourly, now)
+    sensor = None
+    if (plot is None or plot.get("sensor")) and hub.latest and hub.source == "arduino":   # real readings only
+        sensor = {k: hub.latest.get(k) for k in ("air_t", "hum", "soil_pct", "soil_t")}
+    nb = fieldbook.neighbour_pressure(lat, lon, exclude_plot=plot_id)
+    res = risk.assess(probs, quality, wfeat, stage, obs, pattern, sensor,
+                      temperature=risk.load_temperature(), neighbour_pressure=nb, incidence=incidence, stab=stab)
+    res.update(weather_source=wsrc, stage=stage, nearby=nb, sensor=sensor,
+               plot=dict(id=plot["id"], name=plot["name"], village=plot["village"]) if plot else None)
+    if sev:
+        res["lesion"] = dict(pct=sev["pct"], level=sev["level"])
+    res["progress"] = fieldbook.compare(fieldbook.previous_report(plot_id, parent_id), res, incidence) if plot_id else None
+    if res["progress"] and not parent_id:
+        parent_id = res["progress"]["before"]["id"]
+    if save:
+        res["report_id"] = fieldbook.add_report(dict(plot_id=plot_id, parent_id=parent_id, source=source, stage=stage,
+                                                     observations=obs, pattern=pattern, incidence=incidence,
+                                                     thumb=thumb, result=res))
+    if sev and sev.get("overlay"):
+        res["lesion"]["overlay"] = sev["overlay"]          # picture only in the reply, not stored
+    res["advisory"] = {l: i18n.advisory(res, l, plot, progress=res.get("progress")) for l in i18n.LANGS}
+    res["lang"] = (plot or {}).get("lang") or "en"
+    if save:
+        _ph_check(res, source, probs is not None)
+    return res
+
+
+@app.get("/api/health/reports")
+def health_reports(plot_id: int | None = None, status: str | None = None, n: int = 50):
+    return fieldbook.list_reports(plot_id, status, min(max(n, 1), 500))
+
+
+@app.get("/api/health/reports/{rid}")
+def health_report(rid: int):
+    r = fieldbook.get_report(rid)
+    if not r:
+        raise HTTPException(404, "No such report")
+    return r
+
+
+@app.get("/api/health/reports/{rid}/photo")
+def health_report_photo(rid: int):
+    b = fieldbook.report_thumb(rid)
+    if not b:
+        raise HTTPException(404, "No photo")
+    return Response(b, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.post("/api/health/reports/{rid}/review", dependencies=[Depends(staff_required)])
+def health_review(rid: int, body: dict = Body(...)):
+    verdict = body.get("verdict")
+    if verdict not in ("confirm", "correct", "reject"):
+        raise HTTPException(400, "verdict must be confirm, correct or reject")
+    if verdict == "correct" and body.get("label") not in risk.LABELS + risk.ABIOTIC:
+        raise HTTPException(400, "Pick the correct problem")
+    r = fieldbook.review(rid, verdict, body.get("label"), (body.get("note") or "").strip() or None,
+                         (body.get("reviewer") or "").strip() or "Agronomist")
+    if not r:
+        raise HTTPException(404, "No such report")
+    warned = fieldbook.make_warnings(rid) if verdict in ("confirm", "correct") else []
+    if warned and hub.notifier:
+        try:
+            hub.notifier.raise_alert("disease", "critical" if risk.IPM.get(r["final_label"], {}).get("urgency") == "high" else "warning",
+                                     f"{r['final_label']} confirmed near {r.get('village') or 'a plot'}",
+                                     f"An expert confirmed {r['final_label']}. {len(warned)} plot(s) within 5 km were warned.", force=True)
+        except Exception as e:
+            print("[health] alert not sent:", e)
+    r["warned"] = len(warned)
+    full = fieldbook.get_report(rid, full=True)
+    if full and full.get("chat_id") and verdict in ("confirm", "correct", "reject"):
+        lang = full.get("lang") or "en"
+        if verdict == "reject":
+            text = {"en": "Update on your leaf photo: the expert found no disease problem. Keep checking your plants weekly.",
+                    "kn": "ನಿಮ್ಮ ಎಲೆ ಫೋಟೋ ಬಗ್ಗೆ: ತಜ್ಞರಿಗೆ ಯಾವುದೇ ರೋಗ ಕಂಡುಬಂದಿಲ್ಲ. ಪ್ರತಿ ವಾರ ಗಿಡಗಳನ್ನು ಪರೀಕ್ಷಿಸುತ್ತಿರಿ.",
+                    "hi": "आपकी पत्ती की फोटो पर: विशेषज्ञ को कोई रोग नहीं मिला। हर हफ़्ते पौधे जाँचते रहें।"}[lang]
+        else:
+            text = i18n.advisory(full["result"], lang, None, review=full, progress=full["result"].get("progress"))
+        _bot_queue(full["chat_id"], text)
+        r["farmer_notified"] = True
+    _ph("expert_review_done", dict(verdict=verdict, final_label=r.get("final_label"), plots_warned=len(warned),
+                                   farmer_notified=bool(r.get("farmer_notified")),
+                                   hours_waited=round((time.time() - datetime.fromisoformat(str(full["ts"])).timestamp()) / 3600, 1)
+                                   if full and full.get("ts") else None))
+    return r
+
+
+def _advisory_for(rid: int, lang: str) -> tuple[str, dict]:
+    rep = fieldbook.get_report(rid, full=True)
+    if not rep:
+        raise HTTPException(404, "No such report")
+    plot = fieldbook.get_plot(rep["plot_id"]) if rep["plot_id"] else None
+    lang = lang if lang in i18n.LANGS else ((plot or {}).get("lang") or "en")
+    review = rep if rep["status"] in ("confirmed", "corrected") else None
+    return i18n.advisory(rep["result"], lang, plot, review=review, progress=rep["result"].get("progress")), rep
+
+
+@app.get("/api/health/reports/{rid}/advisory")
+def health_advisory(rid: int, lang: str = ""):
+    text, rep = _advisory_for(rid, lang)
+    return dict(text=text, langs=i18n.LANGS)
+
+
+@app.post("/api/health/reports/{rid}/send", dependencies=[Depends(staff_required)])
+def health_send(rid: int, body: dict = Body(default={})):
+    """Send the farmer advisory through the alert channels (Telegram bot / n8n), in the chosen language."""
+    text, rep = _advisory_for(rid, body.get("lang", ""))
+    if not hub.notifier:
+        raise HTTPException(503, "Alerts are not running")
+    level = {"red": "critical", "orange": "warning"}.get(rep["alert"], "info")
+    title = f"Crop health: {rep['final_label']}" + (f" · {rep['plot_name']}" if rep.get("plot_name") else "")
+    hub.notifier.raise_alert("disease", level, title, text, force=True)
+    ch = hub.notifier.channel_status()
+    subs = len(_bot_state().get("subscribers", []))
+    via = [n for n, ok in (("Telegram", ch["telegram"] and ch["telegram_chats"]), ("n8n webhook", ch["n8n"]),
+                           (f"Telegram bot via n8n ({subs} subscriber{'s' if subs != 1 else ''})", subs)) if ok]
+    return dict(sent=True, via=via, channels=ch)
+
+
+# ------------------------------------------------------------------ usage analytics (PostHog, optional)
+# Off unless a PostHog project token is set: data/posthog.json {"key": "phc_...", "host": "https://us.i.posthog.com"}
+# (kept out of git) or the POSTHOG_KEY / POSTHOG_HOST environment variables. Events carry counts and outcomes
+# only: no names, phone numbers, chat ids, photos or locations.
+ANALYTICS_FILE = ROOT / "data" / "posthog.json"
+
+
+def _ph_config() -> dict | None:
+    cfg = {}
+    if ANALYTICS_FILE.exists():
+        try:
+            cfg = json.loads(ANALYTICS_FILE.read_text())
+        except Exception as e:
+            print("[analytics] data/posthog.json is not valid JSON:", e)
+    key = os.environ.get("POSTHOG_KEY") or cfg.get("key")
+    if not key or not str(key).startswith("phc_"):
+        return None
+    host = (os.environ.get("POSTHOG_HOST") or cfg.get("host") or "https://us.i.posthog.com").rstrip("/")
+    return {"key": key, "host": host}
+
+
+def _ph(event: str, props: dict, who: str = "agrisense-server") -> None:
+    """Send one event in the background; never slows or breaks the request."""
+    cfg = _ph_config()
+    if not cfg:
+        return
+
+    def send():
+        try:
+            import urllib.request
+            body = json.dumps({"api_key": cfg["key"], "event": event, "distinct_id": who,
+                               "properties": {**props, "$process_person_profile": False, "app": "agrisense"}}).encode()
+            req = urllib.request.Request(cfg["host"] + "/i/v0/e/", data=body, headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=5).read()
+        except Exception as e:
+            print("[analytics] event not sent:", e)
+    threading.Thread(target=send, daemon=True).start()
+
+
+def _ph_check(res: dict, source: str, had_photo: bool) -> None:
+    _ph("crop_check_done", dict(source=source, label=res.get("label"), alert=res.get("alert"), confidence=res.get("confidence"),
+                                decision=res.get("decision"), stress_type=res.get("stress_type"), had_photo=had_photo,
+                                needs_expert=bool(res.get("needs_expert")), lesion_level=(res.get("lesion") or {}).get("level"),
+                                progress=(res.get("progress") or {}).get("status")))
+
+
+@app.get("/api/usage-config")
+def analytics_config():
+    """The page loads PostHog only when this returns a key (a project token, which is public by design)."""
+    cfg = _ph_config()
+    return {"key": cfg["key"], "host": cfg["host"]} if cfg else {"key": None}
+
+
+def _plots_centre() -> tuple[float, float]:
+    pts = [(p["lat"], p["lon"]) for p in fieldbook.list_plots() if p.get("lat") is not None]
+    if pts:
+        return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+    return hub.loc["lat"], hub.loc["lon"]
+
+
+@app.get("/api/health/plan")
+def health_plan():
+    """Today screen: risk for each of the next 3 days and the best hours to spray."""
+    lat, lon = _plots_centre()
+    hourly, src, now = _hourly_weather(lat, lon)
+    return dict(source=src, lat=lat, lon=lon, days=risk.daily_outlook(hourly, now), spray=risk.spray_windows(hourly, now),
+                **risk.weather_now(hourly, now))
+
+
+@app.get("/api/health/outlook")
+def health_outlook():
+    """Today screen: disease and pest risk from the next 3 days of weather, where the plots are."""
+    lat, lon = _plots_centre()
+    hourly, src, now = _hourly_weather(lat, lon)
+    w = risk.weather_features(hourly, now)
+    nxt = w.get("next") or w.get("past")
+    risks = sorted(({"name": k, "score": v, "why": why.replace(" C", " °C")} for k, (v, why) in risk.weather_risk(nxt).items()),
+                   key=lambda r: -r["score"])
+    return dict(source=src, forecast=bool(w.get("next")), lat=round(lat, 3), lon=round(lon, 3),
+                weather={k: nxt.get(k) for k in ("t_mean", "t_max", "t_min", "rh_mean", "wet_hours_per_day", "rain_mm")} if nxt else None,
+                risks=risks[:4])
+
+
+@app.get("/api/health/warnings")
+def health_warnings(days: int = 14):
+    return fieldbook.recent_warnings(days)
+
+
+@app.get("/api/health/timeline")
+def health_timeline(days: int = 21):
+    return fieldbook.timeline(min(max(days, 1), 90))
+
+
+@app.get("/api/health/labels.csv")
+def health_labels_csv(synthetic: bool = False):
+    rows = fieldbook.labelled(synthetic)
+    out = io.StringIO()
+    w = csv.writer(out)
+    w.writerow(["report_id", "ts", "plot", "village", "lat", "lon", "stage", "observations", "pattern", "incidence_pct",
+                "model_label", "model_probability", "model_confidence", "expert_status", "expert_label", "reviewer", "expert_note",
+                "lesion_pct", "t_mean_3d", "rh_mean_3d", "wet_hours_per_day", "rain_mm_3d", "hutton_days", "has_photo", "synthetic"])
+    for r in rows:
+        res = json.loads(r["result"] or "{}")
+        wp = (res.get("weather") or {}).get("past") or {}
+        w.writerow([r["id"], r["ts"], r["plot_name"], r["village"], r["lat"], r["lon"], r["stage"], " ".join(json.loads(r["observations"] or "[]")),
+                    r["pattern"], r["incidence"], r["label"], r["probability"], r["confidence"], r["status"], r["expert_label"], r["reviewer"],
+                    r["expert_note"], (res.get("lesion") or {}).get("pct"), wp.get("t_mean"), wp.get("rh_mean"), wp.get("wet_hours_per_day"),
+                    wp.get("rain_mm"), wp.get("hutton_days"), int(r["thumb"] is not None), r["synthetic"]])
+    return Response(out.getvalue(), media_type="text/csv", headers={"Content-Disposition": "attachment; filename=crop_health_labels.csv"})
+
+
+@app.get("/api/health/labels.zip")
+def health_labels_zip(synthetic: bool = False):
+    """Expert-labelled photos in one folder per class (the layout the leaf-model training script reads) + the CSV."""
+    import zipfile
+    rows = fieldbook.labelled(synthetic)
+    buf = io.BytesIO()
+    n = 0
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("labels.csv", health_labels_csv(synthetic).body)
+        for r in rows:
+            if r["thumb"] and r["status"] in ("confirmed", "corrected") and r["expert_label"] in risk.LABELS:
+                z.writestr(f"images/{r['expert_label'].replace(' ', '_')}/report_{r['id']}.jpg", r["thumb"])
+                n += 1
+        z.writestr("README.txt", f"{n} expert-labelled leaf photos from AgriSense crop-health reports.\n"
+                                 "images/<class>/*.jpg can be added to the training set for pipeline/05_train_leaf_yolo.py.\n"
+                                 "labels.csv has every reviewed report, including rejected ones and reports without photos.\n")
+    return Response(buf.getvalue(), media_type="application/zip", headers={"Content-Disposition": "attachment; filename=crop_health_labels.zip"})
+
+
+@app.post("/api/health/demo", dependencies=[Depends(admin_required)])
+def health_demo(body: dict = Body(default={})):
+    """Load (or with {"clear": true} remove) the synthetic Kolar demo plots and reports."""
+    from agrisense import demo_field
+    if body.get("clear"):
+        fieldbook.delete_synthetic()
+        return dict(cleared=True)
+    if "leaf_model" not in M:
+        raise HTTPException(503, "Leaf model not loaded")
+    def photo(img):
+        buf = io.BytesIO()
+        img.convert("RGB").resize((256, 256), Image.BILINEAR).save(buf, "JPEG", quality=82)
+        return buf.getvalue()
+
+    def lesion(img):
+        m = symptom_map(img, size=128, with_overlay=False)
+        return dict(pct=m["pct"], level=m["level"])
+    with db.batch():
+        return demo_field.seed(_image_probs, photo, int(body.get("per_village", 5)), lesion_fn=lesion)
+
+
+@app.get("/api/health/map")
+def health_map(days: int = 14):
+    return fieldbook.map_view(days)
+
+
+@app.get("/api/health/followups")
+def health_followups():
+    return fieldbook.followups_due()
+
+
 @app.get("/api/lan")
 def lan_address():
     """The laptop's address on the local Wi-Fi, so a phone can open the dashboard and scan leaves."""
@@ -1127,7 +1714,7 @@ def bd_bench():
     return _bd(bigdata.format_bench)
 
 
-@app.post("/api/bigdata/compact")
+@app.post("/api/bigdata/compact", dependencies=[Depends(admin_required)])
 def bd_compact():
     return _bd(bigdata.compact_lake)
 
