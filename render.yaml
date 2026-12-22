@@ -1,0 +1,15 @@
+# Render blueprint: free Docker web service. Secrets are typed in the Render dashboard, never here.
+services:
+  - type: web
+    name: agrisense
+    runtime: docker
+    plan: free
+    region: virginia          # next to the MongoDB Atlas cluster (AWS us-east-1)
+    branch: main
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: MONGODB_URI
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

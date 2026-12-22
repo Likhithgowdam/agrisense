@@ -723,7 +723,7 @@ async def bot_leaf(file: UploadFile = File(...), chat_id: int | None = Form(None
     if "leaf_model" not in M:
         raise HTTPException(503, "Leaf model not loaded")
     try:
-        img = Image.open(io.BytesIO(await file.read()))
+        img = _open_photo(await file.read())
         img.load()
     except Exception:
         raise HTTPException(400, "Not an image")
@@ -1054,6 +1054,15 @@ def leaf_samples():
 LEAF_SYMPTOMS = ["green", "yellow", "brown", "dark", "pale"]      # feature columns f57-f61 (see leaf_features.extract)
 
 
+def _open_photo(data: bytes, side: int = 1280) -> Image.Image:
+    """Open an uploaded photo at a working size. Every step after this uses 256 px or less, and a
+    full 12 MP phone photo needs about 250 MB of memory, too much for a 512 MB free host."""
+    img = Image.open(io.BytesIO(data))
+    img.draft("RGB", (side, side))          # JPEG: decode small straight away (no-op for other formats)
+    img.thumbnail((side, side), Image.BILINEAR)
+    return img
+
+
 def _square(img: Image.Image) -> Image.Image:
     w, h = img.size                       # centre-crop to square like PlantVillage photos
     s = min(w, h)
@@ -1091,7 +1100,7 @@ async def predict_leaf(file: UploadFile = File(...), source: str = Form("upload"
     if "leaf_model" not in M:
         raise HTTPException(503, "Leaf model not loaded")
     try:
-        img = Image.open(io.BytesIO(await file.read()))
+        img = _open_photo(await file.read())
         img.load()
     except Exception:
         raise HTTPException(400, "Not an image")
@@ -1128,7 +1137,7 @@ async def predict_leaf_batch(files: list[UploadFile] = File(...), source: str = 
     imgs = []
     for f in files[:200]:
         try:
-            im = Image.open(io.BytesIO(await f.read())); im.load(); imgs.append((f.filename or "photo", _square(im)))
+            im = _open_photo(await f.read()); im.load(); imgs.append((f.filename or "photo", _square(im)))
         except Exception:
             imgs.append((f.filename or "photo", None))
     workers = max(2, min(8, (os.cpu_count() or 2)))
@@ -1355,7 +1364,7 @@ async def health_assess(file: UploadFile | None = File(None), plot_id: int | Non
         if "leaf_model" not in M:
             raise HTTPException(503, "Leaf model not loaded")
         try:
-            img = Image.open(io.BytesIO(await file.read()))
+            img = _open_photo(await file.read())
             img.load()
         except Exception:
             raise HTTPException(400, "Not an image")
